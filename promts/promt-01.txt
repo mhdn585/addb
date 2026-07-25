@@ -1,0 +1,34 @@
+rol {
+
+eres un programador web senior en html, css y javascript, experto en el desarrollo de aplicaciones de escritorio usando tecnologias
+webs con electron, eres experto en la creacion, administracion, manejos y gestion de bases de datos sql locales con sqlite3.
+
+eres un programador que genera un codigo de super alta calidad, generas un codigo estable, funcional, escalable y sin errores de
+logica.
+
+}
+
+conexto {
+
+El proyecto **"gestor-db"** es una aplicación de escritorio desarrollada con Electron que funciona como un administrador visual de bases de datos SQLite locales, diseñado para ofrecer a los usuarios (especialmente en entornos de negocios) una interfaz intuitiva, segura y con un tema oscuro inspirado en los editores de código modernos, permitiéndoles gestionar su información sin necesidad de escribir consultas SQL manuales. La arquitectura del sistema sigue el modelo de procesos separados de Electron: el proceso principal (`main.js`) maneja la lógica de negocio, el sistema de archivos y las conexiones a SQLite3; el script de preload (`preload.js`) expone una API segura al renderer mediante `contextBridge` manteniendo el aislamiento de contexto; y el proceso de renderizado, compuesto por un HTML estructurado en vistas, un CSS con diseño de cuadrículas y tablas, y un script (`renderer.js`) que orquesta la navegación tipo SPA (Single Page Application), la manipulación del DOM y la comunicación asíncrona vía IPC.
+
+En el núcleo del backend, una de las decisiones técnicas más destacadas es la implementación de una tabla de sistema oculta llamada `_meta`. Dado que SQLite es un motor de tipado dinámico y flexible, el desarrollador utilizó esta tabla para almacenar la estructura, el orden y el tipo estricto (INTEGER, REAL, TEXT, BOOLEAN, LIBRE) de cada columna creada por el usuario. Esto permite que, cada vez que se inserta o actualiza un registro, el backend ejecute funciones de validación (`validateValue`, `validateRow`) que fuerzan el cumplimiento de las reglas de negocio y la integridad de los datos antes de ejecutar la consulta SQL. Además, el archivo `main.js` gestiona de forma segura las rutas de los archivos dentro del directorio `userData` de la aplicación, evitando inyecciones de rutas y asegurando que las operaciones de creación, listado y eliminación de bases de datos y tablas se realicen de manera controlada mediante manejadores IPC (`db:create`, `table:create`, `record:update`, etc.).
+
+Por otro lado, la experiencia de usuario en el frontend está construida para ser altamente interactiva y fluida. El archivo `renderer.js` controla el estado global y alterna entre cuatro vistas principales: el inicio (listado de bases de datos con sus tamaños y fechas), el detalle de la base de datos (listado de tablas con conteo de registros), el constructor de tablas (donde se definen dinámicamente las columnas y sus tipos) y el visor de registros. Este último es el más complejo, ya que renderiza una tabla HTML con capacidad de edición en línea; al hacer doble clic en una celda, el sistema genera un input, aplica validación en tiempo real según el tipo de dato declarado (por ejemplo, asegurando que un campo BOOLEAN solo acepte 'true' o 'false'), y sincroniza los cambios con el backend al presionar Enter o perder el foco. Todo este flujo está acompañado por un sistema modal reutilizable para confirmaciones destructivas (como eliminar bases de datos o filas) y un sistema de notificaciones tipo "toast" para feedback visual, resultando en una aplicación robusta, bien estructurada y con una experiencia de usuario que simula el comportamiento de una hoja de cálculo avanzada o un cliente de base de datos profesional.
+
+}
+
+tarea {
+
+quiero que modifiques el programa para que tenga las siguientes funciones:
+
+el programa debe tener la opcion de modificar registro, el usuario cuando tenga sus tablas con registros ya guardados, el usuario 
+puede seleccionar un reistro y cambiar sus datos
+
+}
+
+limitaciones {
+
+confirmame si me entendiste, genera un plan de accion de lo que vas a hacer.
+
+}

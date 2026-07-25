@@ -1,0 +1,18 @@
+{
+  "name": "gestor-db",
+  "version": "1.0.0",
+  "description": "Administrador de bases de datos SQLite locales para negocios",
+  "main": "main.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --enable-logging"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0"
+  },
+  "dependencies": {
+    "sqlite3": "^5.1.7"
+  }
+}

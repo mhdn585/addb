@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor DB</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- Barra superior -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <ellipse cx="8" cy="3.2" rx="5.6" ry="2" stroke="currentColor" stroke-width="1.3"/>
+        <path d="M2.4 3.2v9.6c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2V3.2" stroke="currentColor" stroke-width="1.3"/>
+        <path d="M2.4 8c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2" stroke="currentColor" stroke-width="1.3"/>
+      </svg>
+      <span>gestor-db</span>
+    </div>
+    <nav class="breadcrumb" id="breadcrumb"></nav>
+    <button class="btn primary btn-sm hidden" id="btnNewTableTop" title="Crear una tabla nueva en la base de datos abierta">+ Nueva tabla</button>
+    <button class="btn-link" id="btnHome">Inicio</button>
+  </header>
+
+  <main id="app">
+
+    <!-- Vista: Home (listado de bases de datos) -->
+    <section class="view" id="viewHome">
+      <div class="view-head">
+        <h1>Bases de datos</h1>
+        <button class="btn primary" id="btnNewDb">+ Nueva base de datos</button>
+      </div>
+      <div id="dbList" class="card-grid"></div>
+    </section>
+
+    <!-- Vista: Base de datos (layout con sidebar de tablas) -->
+    <section class="view hidden view-fill" id="viewDb">
+      <div class="db-layout">
+
+        <!-- Sidebar: menu lateral de tablas -->
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-head">
+            <div class="sidebar-db" title="Base de datos abierta">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <ellipse cx="8" cy="3.2" rx="5.6" ry="2" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M2.4 3.2v9.6c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2V3.2" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M2.4 8c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+              <span class="sidebar-db-name" id="sidebarDbName">base de datos</span>
+            </div>
+            <button class="btn primary btn-sm" id="btnNewTableSide" title="Crear una tabla nueva">+ Nueva tabla</button>
+          </div>
+          <div class="sidebar-section">
+            <div class="sidebar-section-label">
+              <span>Tablas</span>
+              <span class="badge" id="tableCount">0</span>
+            </div>
+            <nav class="table-nav" id="tableListSidebar" aria-label="Tablas de la base de datos">
+              <p class="muted sidebar-loading">Cargando...</p>
+            </nav>
+          </div>
+          <!-- Indicador luminoso de la tabla activa: absoluto, montado sobre
+               la divisoria con el visor; renderer.js fija su top/height -->
+          <div class="sidebar-glow" id="sidebarGlow"></div>
+        </aside>
+
+        <!-- Divisor redimensionable -->
+        <div class="resize-handle" id="resizeHandle" title="Arrastrar para redimensionar el panel"></div>
+
+        <!-- Area principal: alterna entre visor, empty state y builder -->
+        <div class="db-main" id="dbMain">
+
+          <!-- Panel: visor de registros -->
+          <div class="db-pane hidden" id="dbPaneTable">
+            <div class="pane-head">
+              <div class="pane-title-group">
+                <h2 id="tableTitle">tabla</h2>
+                <span class="pane-meta" id="tableMeta"></span>
+              </div>
+              <div class="pane-actions">
+                <button class="btn primary" id="btnAddRow">+ Agregar registro</button>
+                <!-- Menu de opciones del visor: las nuevas funcionalidades
+                     se agregan como items dentro de #tableMenu -->
+                <div class="pane-menu-wrap" id="tableMenuWrap">
+                  <button class="btn pane-menu-trigger" id="btnTableMenu" aria-haspopup="true" aria-expanded="false">
+                    Opciones
+                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                      <path d="M1.5 3.5L5 7l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="pane-menu" id="tableMenu" role="menu" aria-label="Opciones de la tabla">
+                    <button class="pane-menu-item" id="menuEditRow" role="menuitem" disabled>
+                      Modificar registro <span class="menu-kbd">F2</span>
+                    </button>
+                    <button class="pane-menu-item danger" id="menuDeleteRow" role="menuitem" disabled>
+                      Eliminar registro <span class="menu-kbd">Supr</span>
+                    </button>
+                    <div class="pane-menu-sep"></div>
+                    <button class="pane-menu-item danger" id="menuDropTable" role="menuitem">
+                      Eliminar tabla
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap" id="tableWrap">
+              <table id="dataTable">
+                <thead id="dataTableHead"></thead>
+                <tbody id="dataTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel: base de datos sin tablas -->
+          <div class="db-pane hidden" id="dbPaneEmpty">
+            <div class="empty-hero">
+              <svg class="empty-icon" width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+                <rect x="10" y="14" width="52" height="44" rx="4" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M10 28h52" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M28 28v30" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M46 28v30" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M10 43h52" stroke="currentColor" stroke-width="2.5" opacity="0.45"/>
+                <circle cx="19" cy="21" r="2" fill="currentColor" opacity="0.7"/>
+                <circle cx="37" cy="21" r="2" fill="currentColor" opacity="0.7"/>
+                <circle cx="55" cy="21" r="2" fill="currentColor" opacity="0.7"/>
+              </svg>
+              <h2>Sin tablas todavia</h2>
+              <p>Esta base de datos esta vacia. Crea tu primera tabla para empezar a cargar datos.</p>
+              <button class="btn primary" id="btnCreateFirstTable">Crear primera tabla</button>
+            </div>
+          </div>
+
+          <!-- Panel: constructor de tabla.
+               Flujo secuencial guiado por teclado:
+               paso 1 nombre de tabla -> paso 2 cantidad de columnas ->
+               paso 3 esquema (nombre + tipo por columna, Enter a Enter).
+               renderer.js alterna los estados is-active / is-locked / is-done
+               y mueve el foco de un campo al siguiente. -->
+          <div class="db-pane hidden" id="dbPaneBuilder">
+            <div class="pane-head">
+              <div class="pane-title-group">
+                <h2>Crear tabla</h2>
+                <span class="pane-meta" id="builderMeta">Paso 1 de 3 · Nombre de la tabla</span>
+              </div>
+              <div class="pane-actions">
+                <button class="btn ghost" id="btnCancelBuilder">Cancelar</button>
+              </div>
+            </div>
+
+            <div class="builder-scroll">
+              <div class="builder">
+
+                <!-- Riel de progreso del asistente -->
+                <ol class="builder-steps" id="builderSteps" aria-label="Progreso del asistente de tabla">
+                  <li class="builder-step is-active" data-step="name">
+                    <span class="builder-step-dot" aria-hidden="true">1</span>
+                    <span class="builder-step-label">Nombre</span>
+                  </li>
+                  <li class="builder-step" data-step="count">
+                    <span class="builder-step-dot" aria-hidden="true">2</span>
+                    <span class="builder-step-label">Cantidad</span>
+                  </li>
+                  <li class="builder-step" data-step="cols">
+                    <span class="builder-step-dot" aria-hidden="true">3</span>
+                    <span class="builder-step-label">Esquema</span>
+                  </li>
+                </ol>
+
+                <!-- Paso 1: nombre de la tabla -->
+                <section class="builder-field is-active" id="stepName" data-step="name">
+                  <div class="builder-field-head">
+                    <label for="tableName">Nombre de la tabla</label>
+                    <span class="builder-hint">Escribe el nombre y presiona <kbd>Enter</kbd></span>
+                  </div>
+                  <input type="text" id="tableName" class="builder-input"
+                         placeholder="ej. clientes" autocomplete="off" spellcheck="false" maxlength="64" />
+                  <p class="builder-field-note">Solo letras, numeros y guion bajo; debe iniciar con letra o guion bajo.</p>
+                </section>
+
+                <!-- Paso 2: cantidad de columnas -->
+                <section class="builder-field is-locked" id="stepCount" data-step="count">
+                  <div class="builder-field-head">
+                    <label for="colCount">Cantidad de columnas</label>
+                    <span class="builder-hint">Presiona <kbd>Enter</kbd> para generar los campos</span>
+                  </div>
+                  <input type="number" id="colCount" class="builder-input" min="1" max="100" value="3" />
+                  <p class="builder-field-note">Entre 1 y 100 columnas.</p>
+                </section>
+
+                <!-- Paso 3: esquema de columnas.
+                     Cada fila se clona desde #tplColRow; el contador
+                     #colProgress refleja cuantas columnas estan completas. -->
+                <section class="builder-field is-locked" id="stepCols" data-step="cols">
+                  <div class="builder-field-head">
+                    <label id="colsLabel">Esquema de columnas</label>
+                    <span class="badge" id="colProgress">0 / 0</span>
+                  </div>
+                  <div id="colsContainer" class="cols-container"></div>
+                  <p class="builder-field-note">Escribe el nombre, presiona <kbd>Enter</kbd> y elige el tipo con las flechas o el mouse.</p>
+                </section>
+
+                <div class="form-actions">
+                  <button class="btn primary" id="btnCreateTable">Crear tabla</button>
+                </div>
+
+                <!-- Guia rapida de teclado del asistente -->
+                <div class="builder-keys" aria-hidden="true">
+                  <span><kbd>Enter</kbd> avanzar</span>
+                  <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> elegir tipo</span>
+                  <span><kbd>Esc</kbd> cerrar lista</span>
+                </div>
+
+                <!-- Anuncios de paso para lector de pantalla -->
+                <p class="visually-hidden" id="builderLive" aria-live="polite"></p>
+
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra de estado (estilo VS Code) -->
+  <footer class="statusbar" id="statusbar">
+    <div class="status-left">
+      <span class="status-item" id="statusDb">Sin base de datos abierta</span>
+      <span class="status-item" id="statusTable"></span>
+    </div>
+    <div class="status-right">
+      <span class="status-item" id="statusRows"></span>
+      <span class="status-item status-engine">SQLite</span>
+    </div>
+  </footer>
+
+  <!-- Modal generico -->
+  <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <h2 id="modalTitle">Titulo</h2>
+      <div id="modalBody"></div>
+      <div class="modal-actions" id="modalActions"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Plantilla: fila de columna del builder.
+       renderer.js clona este nodo por cada columna, asigna el indice (#1, #2...),
+       llena el listbox de tipos desde TYPES_UI y cablea el teclado.
+       Estados de .col-row: pending (sin nombre) / naming (input activo) /
+       choosing (dropdown abierto) / done (nombre y tipo confirmados). -->
+  <template id="tplColRow">
+    <div class="col-row" data-state="pending">
+      <span class="col-index" aria-hidden="true">#1</span>
+      <input type="text" class="col-name" placeholder="nombre_columna"
+             autocomplete="off" spellcheck="false" maxlength="64" />
+      <div class="type-dropdown" data-type="INTEGER">
+        <button type="button" class="type-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
+          <span class="type-dropdown-value">INTEGER</span>
+          <svg class="type-dropdown-caret" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+            <path d="M1.5 3.5L5 7l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <ul class="type-dropdown-list" role="listbox" aria-label="Tipo de dato"></ul>
+      </div>
+      <span class="col-check" aria-hidden="true" title="Columna completa">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M2 6.5L4.8 9L10 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </div>
+  </template>
+
+  <script src="js/renderer.js"></script>
+</body>
+</html>

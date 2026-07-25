@@ -1,0 +1,59 @@
+rol {
+
+eres un programador senior experto en el desarrollo de aplicaciones webs de desktop con electron usando html, css y js vanilla.
+
+eres un programador que genera un codigo de super alta calidad, un codigo estable, escalable, funcional, y sin errores de logica.
+
+}
+
+contexto {
+
+El proyecto presentado es una aplicación de escritorio multiplataforma desarrollada con Electron que funciona como un gestor visual de bases de datos SQLite locales, diseñado para permitir a los usuarios o pequeños negocios crear, estructurar y administrar datos de forma offline, segura y sin necesidad de configuraciones complejas de servidores. La arquitectura del sistema se divide clásicamente en el proceso principal (backend) y el proceso de renderizado (frontend), comunicándose de manera segura a través de un puente de contexto (`contextBridge`). En el backend, gestionado por `main.js`, la aplicación no solo maneja la creación de ventanas y el almacenamiento de los archivos `.sqlite` en el directorio de datos del usuario, sino que implementa una solución ingeniosa para suplir la falta de un esquema estricto en SQLite: utiliza una tabla interna llamada `_meta` para registrar y rastrear el nombre, el orden y el tipo de dato personalizado (INTEGER, REAL, TEXT, BOOLEAN, LIBRE) de cada columna. Toda la lógica de base de datos, incluyendo las operaciones CRUD (Crear, Leer, Actualizar, Eliminar) y las validaciones de tipos de datos antes de ejecutar las consultas SQL, se procesa en este nivel y se expone al frontend mediante handlers de IPC (`ipcMain`) y el script de preload (`preload.js`), garantizando que el entorno aislado del navegador no tenga acceso directo al sistema de archivos.
+
+Por otro lado, el frontend está construido con HTML, CSS y JavaScript vanilla, evitando el uso de frameworks pesados para mantener la aplicación ligera y de rápida ejecución. El archivo `index.html` define una interfaz tipo SPA (Single Page Application) que alterna entre cuatro vistas principales: el inicio (listado de bases de datos), el explorador de tablas, un constructor dinámico de esquemas y el visor de registros. El diseño, definido en `styles.css`, utiliza un tema oscuro inspirado en editores de código modernos (como VS Code), empleando variables CSS para mantener una estética limpia, profesional y consistente. La lógica del cliente en `renderer.js` se encarga de manejar el estado global de la aplicación, la navegación entre vistas mediante el sistema de "breadcrumbs" (migas de pan) y la interacción directa con el usuario. Destaca el constructor de tablas, que permite generar dinámicamente los campos de entrada para definir columnas y sus respectivos tipos, y el visor de registros, que presenta los datos en una tabla interactiva.
+
+Finalmente, la experiencia de usuario está pulida con funcionalidades avanzadas de interacción y validación. El visor de tablas permite la edición en línea (inline editing) de las celdas mediante doble clic, así como la edición completa de filas a través de formularios modales. Antes de enviar cualquier dato al backend, el script `renderer.js` ejecuta validaciones del lado del cliente para asegurar que los valores ingresados coincidan con los tipos esperados (por ejemplo, verificar que un campo INTEGER contenga solo números o que un BOOLEAN sea un valor válido), previniendo errores y mejorando la fluidez. Además, el sistema cuenta con notificaciones tipo "toast" para feedback inmediato y modales de confirmación para acciones destructivas (como eliminar bases de datos o tablas), resultando en un software robusto, intuitivo y altamente funcional para la gestión local de datos relacionales.
+
+}
+
+tarea {
+
+quiero que realices las siguientes modificaciones en mi administrador de bases de datos.
+
+quiero que modifiques el frontend y el gui de mi sistema para que se vea de la siguiente manera:
+
+cuando el usuario crea su o sus base de datos, el usuario cuando entra a una db, el programa automaticamente muestra la primera
+tabla de la base de datos, al lado de la tabla debe de haber un panel lateral donde se muestran todas las tablas de esa base de datos
+tipo como un menu lateral con todas las tablas donde el usuario puede ingresar con un click.
+
+el visor de tablas del programa debe de ser muy parecido a la extension de vscode para visualizar tablas de sqlite3.
+
+si la tabla tiene muchas columnas, el programa debe de tener un scroll bar horizonatal para poder desplazarse horizontalemente por
+la tabla para visualizarla toda.
+
+}
+
+resultado {
+
+quiero que generes un codigo de super alta calidad, un codigo estable, escalable, funcional y sin errores de logica.
+
+quiero que me hagas todas las preguntas de lo que quiero y como lo quiero antes de comenzar.
+
+}
+
+limitaciones {
+
+confirmame si me entendiste
+
+genera un plan de accion de lo que vas a hacer
+
+sigue ese plan
+
+genera toda la estructura de archivos y carpetas del proyecto, dime que archivos vas a generar, modificar, crear, eliminar o dejar
+intactos
+
+genera todo el codigo sin emojis
+
+no programes ni generes nada hasta que yo valide todo y te diga la palabra "empieza" mas, genera un archivo.
+
+}

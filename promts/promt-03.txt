@@ -1,0 +1,68 @@
+rol {
+
+eres un programador senior en html, css y js, eres expero en el desarrollo de aplicaciones de escritorio con electron, eres experto
+en el desarrollo de administradores de bases de datos con sqlite3.
+
+eres un programador que genera un codigo de super alta calidad, generas un codigo estable, escalable, funcional y sin errores de
+logica
+
+}
+
+contexto {
+
+**Gestor DB** es una aplicación de escritorio desarrollada con **Electron 30** y **SQLite3** (v5.1.7), diseñada para administrar bases de datos SQLite locales orientadas a pequeños negocios. La aplicación sigue una arquitectura de proceso principal (`main.js`) y proceso de renderizado (`src/js/renderer.js`), comunicados de forma segura a través de un puente de contexto (`preload.js`) que expone una API controlada (`window.api`) con tres espacios de nombres: `db` (gestión de bases de datos), `table` (gestión de tablas) y `record` (CRUD de registros).
+
+En el **proceso principal**, las bases de datos se almacenan como archivos `.sqlite` dentro del directorio `userData` de la aplicación, garantizando aislamiento por usuario. Dado que SQLite posee tipado dinámico y no impone restricciones de tipo en sus columnas, el sistema implementa una tabla auxiliar llamada `_meta` que registra, para cada tabla creada, el nombre de columna, su orden y su tipo declarado (`INTEGER`, `REAL`, `TEXT`, `BOOLEAN` o `LIBRE`). Esto permite realizar validación tanto en el backend (`main.js`, función `validateValue`) como en el frontend (`renderer.js`, función `clientValidate`), asegurando la integridad de los datos antes de persistirlos. Cada tabla recibe automáticamente una columna `id INTEGER PRIMARY KEY AUTOINCREMENT` como clave primaria. Los nombres de tablas, columnas y bases de datos son validados con expresiones regulares para prevenir inyección SQL, y los identificadores se escapan con comillas dobles mediante la función `escapeIdent`.
+
+La **interfaz gráfica** (`src/index.html` + `src/css/styles.css`) presenta un tema oscuro inspirado en VS Code, construido enteramente con variables CSS personalizadas. La aplicación tiene dos vistas principales: la vista **Inicio** (Home), que muestra las bases de datos existentes como tarjetas en un grid responsive con opciones para abrir o eliminar cada una, y la vista **Base de datos**, que adopta un layout de dos paneles con un sidebar lateral izquierdo que lista las tablas (con conteo de columnas y registros) y un área principal que alterna entre tres paneles: el **visor de tabla** (que renderiza los datos en una tabla HTML con edición inline de celdas mediante doble clic y edición completa de fila mediante modal), el **estado vacío** (mostrado cuando la base de datos no tiene tablas) y el **constructor de tablas** (un formulario que permite definir el nombre de la tabla y generar dinámicamente las columnas con su tipo). El sidebar es redimensionable mediante un divisor arrastrable (`resize-handle`) cuya anchura se persiste en `localStorage`. La aplicación incluye además una **barra de estado** inferior que muestra la base de datos activa, la tabla seleccionada y el número de filas, un sistema de **navegación por breadcrumbs**, **modales genéricos** para confirmaciones y formularios, y **notificaciones toast** con soporte para estados de info, éxito y error.
+
+El **flujo de uso** comienza en la pantalla de inicio donde el usuario puede crear o seleccionar una base de datos. Al abrir una, se carga el listado de tablas en el sidebar y se muestra la primera tabla disponible. Desde el visor, el usuario puede agregar registros (mediante un modal con campos generados dinámicamente según el esquema), editar celdas individualmente (doble clic para edición inline con validación en tiempo real y commit con Enter o blur), editar filas completas (botón de edición que abre un modal), y eliminar registros o tablas completas (con confirmación mediante modal). Todas las operaciones asíncronas manejan errores con mensajes toast y se realizan dentro de bloques `try/finally` que garantizan el cierre de las conexiones a SQLite tras cada operación, evitando fugas de recursos. La seguridad se refuerza con una Content Security Policy estricta (`default-src 'self'`) y aislamiento de contexto habilitado en las preferencias web de Electron.
+
+}
+
+tarea {
+
+quiero que modifiques un detalle que tiene el frontend y el GUI.
+
+cuando el usuario esta dentro de una db visualizando una tabla con el visor de tablas, el size-bar donde esta el menu de las tablas
+cuando el usuario pasa el cursor por encima este  muestra un glow que aparece justo en el borde, el problema es que cuando ese glow
+desaparece queda el espacio donde debia aparecer el glow y queda feo, quiero que soluciones ese problema haciendo que el visior de
+tablas este 100% pegado jundo al size-bar y que el glow aparezca por encima del visor, haciendo que todo se vea armoniozo y este bien
+contruido visualmente.
+
+en el visor de tablas al final de las filas (registros) hay un columna que se llama acciones, esta columna no debe de estar alli,
+en el visor de tablas solo debe de haber las filas y columnas, y para editar las tablas arriba en el header debe de hacer un menu con
+opciones que se iran implementando mas adelante.
+
+}
+
+detalles {
+
+este proyecto se esta desarrollando con electron, es una aplicacion de escritorio que esta 100% programada con html, css y js vanilla.
+
+}
+
+resultado {
+
+como resultado espero un codigo de super alta calidad, un codigo escalable y mantenible, quiero que el frontend tengan una gui
+prosesional y mantinible de cambiar y mejorar a futuro.
+
+no quiero emojis ni el proyecto ni el codigo
+
+}
+
+limitaciones {
+
+confirmame que entendiste
+
+genera un plan de accion de lo que vas a hacer
+
+genera la estructura de carpetas y archivos de todo el proyecto
+
+genera el codigo sin emojis.
+
+dime que archivos vas a modificar, crear, elimitar y dejar intactos.
+
+no programes nada hasta que te la orden con la palabra empieza mas el archivo a generar
+
+}
