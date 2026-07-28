@@ -1,5 +1,38 @@
+# Dependencias
 node_modules/
+
+# Build output de electron-vite
+out/
 dist/
-*.log
+
+# Bases de datos SQLite locales
 databases/
-promts/
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos generados por herramientas
+coverage/
+
+# Source maps
+*.map
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Variables de entorno
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
