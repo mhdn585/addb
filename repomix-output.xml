@@ -1,10 +1,10 @@
-This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+This file is a merged representation of a subset of the codebase, containing files not matching ignore patterns, combined into a single document by Repomix.
 
 <file_summary>
 This section contains a summary of this file.
 
 <purpose>
-This file contains a packed representation of the entire repository's contents.
+This file contains a packed representation of a subset of the repository's contents that is considered the most important context.
 It is designed to be easily consumable by AI systems for analysis, code review,
 or other automated processes.
 </purpose>
@@ -32,6 +32,7 @@ The content is organized as follows:
 <notes>
 - Some files may have been excluded based on .gitignore rules and Repomix's configuration
 - Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching these patterns are excluded: r.txt**, promts/**
 - Files matching patterns in .gitignore are excluded
 - Files matching default ignore patterns are excluded
 - Files are sorted by Git change count (files with more changes are at the bottom)
@@ -56,14 +57,11 @@ electron/
       validation.ts
   main.ts
   preload.ts
-promts/
-  promt-00.txt
 src/
   components/
     builder/
       BuilderStyles.tsx
       StepColumns.tsx
-      StepColums.tsx
       StepCount.tsx
       StepName.tsx
       TableBuilder.tsx
@@ -132,394 +130,6 @@ tsconfig.web.json
 
 <files>
 This section contains the contents of the repository's files.
-
-<file path="promts/promt-00.txt">
-rol {
-
-eres un programador web senior en react + types experto en el desarrollo de aplicaciones y software de escritorio con electron, eres
-experto en el desarrollo de administradores de bases de datos, software administradivo y de gestion empresarial.
-
-eres experto en bases de datos sql y sqlite3, eres un programador que genera un codigo de super alta calidad, generas un codigo
-estable, escalable, funcional y sin errores de logica.
-
-}
-
-contexto {
-
-El proyecto que has compartido es una **aplicación de escritorio robusta y moderna diseñada para la gestión local de bases de datos SQLite**, desarrollada bajo un stack tecnológico compuesto por **Electron, React, TypeScript, Vite (electron-vite) y Styled Components**. En términos generales, el software funciona como un "SGBD (Sistema Gestor de Bases de Datos) de escritorio" orientado a usuarios que necesitan crear, manipular y organizar datos de forma local, offline y segura, sin depender de servidores remotos. La arquitectura del proyecto sigue las mejores prácticas de seguridad de Electron, separando claramente el **Proceso Principal** (que maneja el sistema de archivos, la configuración nativa y las operaciones críticas de SQLite) del **Proceso de Renderizado** (la interfaz gráfica en React), comunicándose de manera segura a través de un puente IPC (`preload.ts`) que expone una API controlada (`window.api`) mediante `contextBridge`, garantizando el aislamiento de contexto (`contextIsolation: true`).
-
-En el **backend (Proceso Principal de Electron)**, la joya de la corona es la implementación de la lógica de base de datos ubicada en `electron/ipc/`. Dado que SQLite es conocido por su tipado dinámico y flexible, los desarrolladores implementaron una solución elegante y estricta: el uso de una tabla interna llamada `_meta`. Esta tabla actúa como un diccionario de datos que registra el esquema de cada tabla creada por el usuario (nombres de columnas, tipos de datos esperados como INTEGER, REAL, TEXT, BOOLEAN o LIBRE, y su orden). Antes de ejecutar cualquier operación de inserción o actualización (`record.handlers.ts`), el sistema cruza los datos entrantes con esta metainformación y los valida rigurosamente, previniendo errores de tipo y asegurando la integridad de la información. Además, el sistema maneja el ciclo de vida completo de los archivos `.sqlite` (crear, listar, eliminar y resetear), aplicando validaciones de seguridad en los nombres de los archivos para evitar inyecciones de rutas o el uso de nombres reservados del sistema operativo.
-
-En el **frontend (Proceso de Renderizado)**, la aplicación utiliza **React** junto con **Zustand** para la gestión del estado global, dividiendo la lógica en stores altamente cohesivos (`dbStore`, `tableStore`, `uiStore`, `builderStore`, `toastStore`). La interfaz se divide en dos vistas principales: la **HomeView**, que actúa como un dashboard mostrando las bases de datos existentes en el disco local con sus respectivos metadatos (tamaño, última modificación) y opciones para crear o eliminar; y la **DatabaseView**, que es el espacio de trabajo principal. Este workspace cuenta con un panel lateral (Sidebar) redimensionable mediante arrastre que lista las tablas, y un área principal que cambia dinámicamente entre un resumen de la base de datos, un visor de tablas tipo hoja de cálculo (`TableViewer`) y un asistente de creación de tablas (`TableBuilder`).
-
-La **Experiencia de Usuario (UX) y el diseño** están muy cuidados, apoyados por **Styled Components** y un sistema de temas (Claro/Oscuro) que se sincroniza con el tema nativo del sistema operativo o se controla desde la barra superior (`Topbar`). El `TableViewer` ofrece una experiencia similar a Excel o Airtable, permitiendo la **edición inline** de las celdas con doble clic, validación en tiempo real según el tipo de dato, y atajos de teclado nativos (como `F2` para editar, `Supr` para eliminar y `Escape` para cancelar). Para la creación de tablas, se diseñó un asistente de 3 pasos (`TableBuilder`) que guía al usuario secuencialmente: definir el nombre, elegir la cantidad de columnas y configurar los nombres y tipos de cada campo. 
-
-Finalmente, el proyecto destaca por su **atención al detalle en las interacciones críticas y el feedback al usuario**. Se implementaron salvaguardas para acciones destructivas; por ejemplo, para eliminar todas las bases de datos y reiniciar la aplicación, el usuario no solo debe confirmar en un modal, sino que debe escribir la palabra "RESET", una práctica común en herramientas de administración de alto nivel. Asimismo, el sistema de notificaciones (`Toast`) y los modales de confirmación (`Modal`) proporcionan un feedback claro ante errores o acciones irreversibles. En resumen, es un proyecto de ingeniería de software muy bien estructurado, que demuestra un profundo entendimiento de la comunicación entre procesos en Electron, la validación estricta de datos en SQLite, y el diseño de interfaces de usuario reactivas, seguras y agradables para el manejo de datos locales.
-
-}
-
-tarea {
-
-el programa tiene los siguientes errores y quiero que los soluciones:
-
-error 1, cuando el usuario ingresa a una base de datos existente y va a crear una tabla, cuando el usuario inserta el nombre de su
-tabla y da siguiente para ingresar la cantidad de columnas hay un error, primero, el campo no reacciona a las flechitas, cuando el
-usuario quiere incrementar o disminuir la cantidad de columnas con la flechita el programa no hace nada, esto es un error.
-
-error 2, cuando el usuario quiere borrar el numero de la cantidad de columnas a crear el programa no lo borra, esto es un error, el
-usuario puede borrar el numero y reemplazarlo con otro.
-
-error 3, el gui tiene demasiadas inconsistencias.
-
-
-soluciones, el usuario puede incrementar el numero de columnas a crear en una tabla con las flechitas o con el cursor y teclado,
-modifica el gui para que todos los elementos que conforman a la interfaz se vean asimetricos.
-
-}
-
-resultado {
-
-como resultado espero que el GUI/UI/UX sean exelentes, espero un programa profesional, coorporativo y funcional.
-
-}
-
-limitaciones {
-
-confirmame si me entendiste.
-
-genera un plan de accion
-
-dime que archivos vas a modificar, crear, eliminar o dejar intacto.
-
-genera el codigo sin emojis ni comentarios
-
-genera el codigo en archivos
-
-no programes nada hasta que te de la orden con las palabra empieza mas el archivo a generar
-
-}
-</file>
-
-<file path="src/components/builder/StepColums.tsx">
-import { useEffect } from 'react'
-import styled, { keyframes } from 'styled-components'
-import { ChevronDown, Type, Check, AlertTriangle } from 'lucide-react'
-import { Input, FieldHint } from '@/styles/components/Input'
-import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
-import { COLUMN_TYPES, IDENT_RE } from '@/utils/constants'
-import type { ColumnType } from '@/types/table'
-
-const rowIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-`
-
-const FieldList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
-`
-
-const FieldRow = styled.div<{ $open?: boolean; $error?: boolean; $delay: number }>`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 8px 8px 8px 12px;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid
-    ${({ $open, $error, theme }) =>
-      $error ? theme.danger : $open ? theme.accent : theme.border};
-  border-radius: 8px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  animation: ${rowIn} 0.28s ease backwards;
-  animation-delay: ${({ $delay }) => $delay}ms;
-
-  &:hover {
-    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
-  }
-
-  &:focus-within {
-    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
-    box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
-  }
-`
-
-const FieldIndex = styled.span`
-  min-width: 22px;
-  text-align: right;
-  flex-shrink: 0;
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 11px;
-  font-weight: 600;
-  color: ${({ theme }) => theme.textDim};
-`
-
-const FieldInput = styled(Input)`
-  flex: 1;
-  min-width: 0;
-  padding: 4px 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 13px;
-
-  &:focus {
-    box-shadow: none;
-    border-color: transparent;
-  }
-`
-
-const FieldWarn = styled.span`
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: ${({ theme }) => theme.danger};
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-`
-
-const TypeDropdown = styled.div`
-  position: relative;
-  flex-shrink: 0;
-`
-
-const TypeTrigger = styled.button<{ $open: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 112px;
-  padding: 5px 8px;
-  background: ${({ theme }) => theme.bgHover};
-  border: none;
-  border-radius: 5px;
-  color: ${({ theme }) => theme.textDim};
-  font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:hover {
-    background: ${({ theme }) => theme.bgElev2};
-    color: ${({ theme }) => theme.text};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.accent};
-    outline-offset: -2px;
-  }
-`
-
-const ChevronWrap = styled.span<{ $open: boolean }>`
-  display: flex;
-  margin-left: auto;
-  transition: transform 0.15s ease;
-  transform: ${({ $open }) => ($open ? 'rotate(180deg)' : 'none')};
-`
-
-const TypeMenu = styled.div<{ $open: boolean }>`
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  min-width: 160px;
-  padding: 5px;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 8px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-  z-index: 50;
-  opacity: ${({ $open }) => ($open ? 1 : 0)};
-  transform: ${({ $open }) => ($open ? 'none' : 'translateY(-4px)')};
-  pointer-events: ${({ $open }) => ($open ? 'auto' : 'none')};
-  transition: opacity 0.12s ease, transform 0.12s ease;
-`
-
-const TypeOption = styled.button<{ $selected: boolean }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 5px;
-  background: ${({ $selected, theme }) => ($selected ? theme.accentDim : 'transparent')};
-  color: ${({ $selected, theme }) => ($selected ? theme.accent : theme.text)};
-  text-align: left;
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.08s ease;
-
-  &:hover {
-    background: ${({ theme }) => theme.bgHover};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.accent};
-    outline-offset: -2px;
-  }
-`
-
-const TypeOptionMeta = styled.span`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-`
-
-const TypeHint = styled.span`
-  font-size: 10px;
-  color: ${({ theme }) => theme.textDim};
-  opacity: 0.6;
-`
-
-export function StepColumns({
-  columns,
-  openDropdownIndex,
-  onNameChange,
-  onTypeChange,
-  onToggleDropdown,
-  onFinish
-}: {
-  columns: { name: string; type: ColumnType }[]
-  openDropdownIndex: number | null
-  onNameChange: (index: number, name: string) => void
-  onTypeChange: (index: number, type: ColumnType) => void
-  onToggleDropdown: (index: number | null) => void
-  onFinish?: () => void
-}) {
-  const typeEntries = Object.entries(COLUMN_TYPES) as [ColumnType, string][]
-
-  useEffect(() => {
-    if (openDropdownIndex === null) return
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as HTMLElement
-      if (!target.closest('[data-type-dropdown]')) onToggleDropdown(null)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onToggleDropdown(null)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [openDropdownIndex, onToggleDropdown])
-
-  const nameCounts = new Map<string, number>()
-  for (const c of columns) {
-    const key = c.name.trim().toLowerCase()
-    if (key) nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
-  }
-
-  return (
-    <BuilderCard>
-      <BuilderTitle>Paso 3: Configurar columnas</BuilderTitle>
-      <BuilderDesc>
-        Asigna un nombre y tipo de dato a cada columna. El tipo determina que valores puede almacenar.
-      </BuilderDesc>
-      <FieldList>
-        {columns.map((col, i) => {
-          const trimmed = col.name.trim()
-          const key = trimmed.toLowerCase()
-          const isInvalid = trimmed !== '' && !IDENT_RE.test(trimmed)
-          const isDuplicate = key !== '' && (nameCounts.get(key) ?? 0) > 1
-          const hasError = isInvalid || isDuplicate
-          const errorTitle = isDuplicate
-            ? 'Columna duplicada'
-            : isInvalid
-              ? 'Nombre de columna invalido'
-              : undefined
-          const isOpen = openDropdownIndex === i
-          return (
-            <FieldRow key={i} $open={isOpen} $error={hasError} $delay={Math.min(i, 10) * 22}>
-              <FieldIndex>{i + 1}.</FieldIndex>
-              <FieldInput
-                value={col.name}
-                onChange={(e) => onNameChange(i, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && onFinish) {
-                    e.preventDefault()
-                    onFinish()
-                  }
-                }}
-                placeholder={'columna_' + (i + 1)}
-                autoComplete="off"
-                spellCheck={false}
-                autoFocus={i === 0}
-                aria-invalid={hasError}
-                title={errorTitle}
-              />
-              {hasError && (
-                <FieldWarn title={errorTitle}>
-                  <AlertTriangle />
-                </FieldWarn>
-              )}
-              <TypeDropdown data-type-dropdown>
-                <TypeTrigger
-                  $open={isOpen}
-                  onClick={() => onToggleDropdown(isOpen ? null : i)}
-                  aria-haspopup="listbox"
-                  aria-expanded={isOpen}
-                >
-                  <Type size={12} />
-                  {COLUMN_TYPES[col.type] || col.type}
-                  <ChevronWrap $open={isOpen}>
-                    <ChevronDown size={12} />
-                  </ChevronWrap>
-                </TypeTrigger>
-                <TypeMenu $open={isOpen} role="listbox">
-                  {typeEntries.map(([typeKey, label]) => {
-                    const selected = typeKey === col.type
-                    return (
-                      <TypeOption
-                        key={typeKey}
-                        $selected={selected}
-                        role="option"
-                        aria-selected={selected}
-                        onClick={() => {
-                          onTypeChange(i, typeKey)
-                          onToggleDropdown(null)
-                        }}
-                      >
-                        {label}
-                        <TypeOptionMeta>
-                          <TypeHint>{typeKey}</TypeHint>
-                          {selected && <Check size={13} strokeWidth={3} />}
-                        </TypeOptionMeta>
-                      </TypeOption>
-                    )
-                  })}
-                </TypeMenu>
-              </TypeDropdown>
-            </FieldRow>
-          )
-        })}
-      </FieldList>
-      <FieldHint>
-        Presiona <Kbd>Enter</Kbd> para finalizar
-      </FieldHint>
-    </BuilderCard>
-  )
-}
-</file>
 
 <file path="electron/ipc/handlers/db.handlers.ts">
 import { ipcMain } from 'electron'
@@ -1577,6 +1187,1163 @@ const api: ElectronApi = {
 contextBridge.exposeInMainWorld('api', api)
 </file>
 
+<file path="src/components/layout/ResizeHandle.tsx">
+import styled from 'styled-components'
+
+const Handle = styled.div`
+  position: relative;
+  z-index: 2;
+  width: 5px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+
+  &:hover {
+    background: ${({ theme }) => theme.accentDim};
+  }
+`
+
+export function ResizeHandle({ onMouseDown }: { onMouseDown: (e: React.MouseEvent) => void }) {
+  return <Handle onMouseDown={onMouseDown} title="Arrastrar para redimensionar el panel" />
+}
+</file>
+
+<file path="src/hooks/useDb.ts">
+import { useCallback, useRef } from 'react'
+import { useDbStore } from '@/stores/dbStore'
+import { useToast } from './useToast'
+
+const ERROR_DEDUP_WINDOW_MS = 1500
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+export function useDb() {
+  const databases = useDbStore((s) => s.databases)
+  const currentDb = useDbStore((s) => s.currentDb)
+  const loading = useDbStore((s) => s.loading)
+
+  const storeFetchDatabases = useDbStore((s) => s.fetchDatabases)
+  const storeCreateDatabase = useDbStore((s) => s.createDatabase)
+  const storeDeleteDatabase = useDbStore((s) => s.deleteDatabase)
+  const storeResetAll = useDbStore((s) => s.resetAll)
+  const storeSetCurrentDb = useDbStore((s) => s.setCurrentDb)
+
+  const { showToast } = useToast()
+
+  const lastErrorRef = useRef<{ message: string; at: number } | null>(null)
+
+  const notifyError = useCallback(
+    (message: string) => {
+      const now = Date.now()
+      const last = lastErrorRef.current
+      if (last && last.message === message && now - last.at < ERROR_DEDUP_WINDOW_MS) {
+        return
+      }
+      lastErrorRef.current = { message, at: now }
+      showToast(message, 'error')
+    },
+    [showToast]
+  )
+
+  const fetchDatabases = useCallback(async () => {
+    try {
+      await storeFetchDatabases()
+    } catch (err: unknown) {
+      notifyError('Error al listar bases de datos: ' + errorMessage(err))
+    }
+  }, [storeFetchDatabases, notifyError])
+
+  const createDatabase = useCallback(
+    async (name: string) => {
+      try {
+        await storeCreateDatabase(name)
+        showToast('Base de datos creada.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo crear: ' + errorMessage(err))
+        throw err
+      }
+    },
+    [storeCreateDatabase, notifyError, showToast]
+  )
+
+  const deleteDatabase = useCallback(
+    async (name: string) => {
+      try {
+        await storeDeleteDatabase(name)
+        showToast('Base de datos eliminada.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo eliminar: ' + errorMessage(err))
+      }
+    },
+    [storeDeleteDatabase, notifyError, showToast]
+  )
+
+  const resetAll = useCallback(async () => {
+    try {
+      const result = await storeResetAll()
+      showToast(
+        'Programa reiniciado. Se eliminaron ' + result.removed + ' base(s) de datos.',
+        'success'
+      )
+    } catch (err: unknown) {
+      notifyError('No se pudo reiniciar: ' + errorMessage(err))
+      throw err
+    }
+  }, [storeResetAll, notifyError, showToast])
+
+  return {
+    databases,
+    currentDb,
+    loading,
+    fetchDatabases,
+    createDatabase,
+    deleteDatabase,
+    resetAll,
+    setCurrentDb: storeSetCurrentDb
+  }
+}
+</file>
+
+<file path="src/hooks/useKeyboard.ts">
+import { useEffect } from 'react'
+import { useUiStore } from '@/stores/uiStore'
+import { useTableStore } from '@/stores/tableStore'
+
+export function useKeyboard(handlers: {
+  onEditRow?: () => void
+  onDeleteRow?: () => void
+}) {
+  const { modal, closeModal, tableMenuOpen, closeTableMenu } = useUiStore()
+  const selectedRowId = useTableStore((s) => s.selectedRowId)
+  const currentTable = useTableStore((s) => s.currentTable)
+  const currentPane = useUiStore((s) => s.currentPane)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (tableMenuOpen) { closeTableMenu(); return }
+        if (modal.open) { closeModal(); return }
+        return
+      }
+
+      const target = e.target as HTMLElement
+      if (target.closest('input, textarea, select')) return
+      if (modal.open) return
+      if (!currentTable || currentPane !== 'table') return
+      if (selectedRowId == null) return
+
+      if (e.key === 'F2') {
+        e.preventDefault()
+        handlers.onEditRow?.()
+      } else if (e.key === 'Delete') {
+        e.preventDefault()
+        handlers.onDeleteRow?.()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [modal, tableMenuOpen, closeTableMenu, closeModal, currentTable, currentPane, selectedRowId, handlers])
+}
+</file>
+
+<file path="src/hooks/useModal.ts">
+import { useCallback } from 'react'
+import { useUiStore } from '@/stores/uiStore'
+
+export function useModal() {
+  const { modal, openModal, closeModal } = useUiStore()
+
+  const confirm = useCallback(
+    (title: string, body: string, onConfirm: () => void) => {
+      openModal(title, body, [
+        { label: 'Cancelar', variant: 'ghost', onClick: closeModal },
+        { label: 'Eliminar', variant: 'danger', onClick: onConfirm }
+      ])
+    },
+    [openModal, closeModal]
+  )
+
+  return { modal, openModal, closeModal, confirm }
+}
+</file>
+
+<file path="src/hooks/useResize.ts">
+import { useEffect, useRef, useCallback } from 'react'
+import { useUiStore } from '@/stores/uiStore'
+
+export function useResize() {
+  const { sidebarWidth, setSidebarWidth } = useUiStore()
+  const dragging = useRef(false)
+  const startX = useRef(0)
+  const startW = useRef(0)
+
+  const onMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      dragging.current = true
+      startX.current = e.clientX
+      startW.current = sidebarWidth
+      document.body.style.cursor = 'col-resize'
+      document.body.style.userSelect = 'none'
+      e.preventDefault()
+    },
+    [sidebarWidth]
+  )
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!dragging.current) return
+      const newWidth = startW.current + (e.clientX - startX.current)
+      setSidebarWidth(newWidth)
+    }
+
+    const onMouseUp = () => {
+      if (!dragging.current) return
+      dragging.current = false
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+  }, [setSidebarWidth])
+
+  return { sidebarWidth, onMouseDown }
+}
+</file>
+
+<file path="src/hooks/useTable.ts">
+import { useCallback, useRef } from 'react'
+import { useTableStore } from '@/stores/tableStore'
+import { useToast } from './useToast'
+import type { ColumnDef } from '@/types/table'
+import type { RowData } from '@/types/record'
+
+const ERROR_DEDUP_WINDOW_MS = 1500
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+export function useTable() {
+  const tables = useTableStore((s) => s.tables)
+  const currentTable = useTableStore((s) => s.currentTable)
+  const columns = useTableStore((s) => s.columns)
+  const rows = useTableStore((s) => s.rows)
+  const selectedRowId = useTableStore((s) => s.selectedRowId)
+  const loading = useTableStore((s) => s.loading)
+
+  const storeFetchTables = useTableStore((s) => s.fetchTables)
+  const storeCreateTable = useTableStore((s) => s.createTable)
+  const storeDropTable = useTableStore((s) => s.dropTable)
+  const storeSetCurrentTable = useTableStore((s) => s.setCurrentTable)
+  const storeFetchRecords = useTableStore((s) => s.fetchRecords)
+  const storeInsertRecord = useTableStore((s) => s.insertRecord)
+  const storeUpdateRecord = useTableStore((s) => s.updateRecord)
+  const storeDeleteRecord = useTableStore((s) => s.deleteRecord)
+  const storeSelectRow = useTableStore((s) => s.selectRow)
+  const storeReset = useTableStore((s) => s.reset)
+
+  const { showToast } = useToast()
+
+  const lastErrorRef = useRef<{ message: string; at: number } | null>(null)
+
+  const notifyError = useCallback(
+    (message: string) => {
+      const now = Date.now()
+      const last = lastErrorRef.current
+      if (last && last.message === message && now - last.at < ERROR_DEDUP_WINDOW_MS) {
+        return
+      }
+      lastErrorRef.current = { message, at: now }
+      showToast(message, 'error')
+    },
+    [showToast]
+  )
+
+  const fetchTables = useCallback(
+    async (dbName: string) => {
+      try {
+        await storeFetchTables(dbName)
+      } catch (err: unknown) {
+        notifyError('Error al abrir la base de datos: ' + errorMessage(err))
+      }
+    },
+    [storeFetchTables, notifyError]
+  )
+
+  const createTable = useCallback(
+    async (dbName: string, tableName: string, cols: ColumnDef[]) => {
+      try {
+        await storeCreateTable(dbName, tableName, cols)
+        showToast('Tabla creada.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo crear la tabla: ' + errorMessage(err))
+        throw err
+      }
+    },
+    [storeCreateTable, notifyError, showToast]
+  )
+
+  const dropTable = useCallback(
+    async (dbName: string, tableName: string) => {
+      try {
+        await storeDropTable(dbName, tableName)
+        showToast('Tabla eliminada.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo eliminar: ' + errorMessage(err))
+      }
+    },
+    [storeDropTable, notifyError, showToast]
+  )
+
+  const fetchRecords = useCallback(
+    async (dbName: string, tableName: string) => {
+      try {
+        await storeFetchRecords(dbName, tableName)
+      } catch (err: unknown) {
+        notifyError('No se pudo cargar la tabla: ' + errorMessage(err))
+      }
+    },
+    [storeFetchRecords, notifyError]
+  )
+
+  const insertRecord = useCallback(
+    async (dbName: string, tableName: string, rowData: RowData) => {
+      try {
+        await storeInsertRecord(dbName, tableName, rowData)
+        showToast('Registro agregado.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo agregar: ' + errorMessage(err))
+        throw err
+      }
+    },
+    [storeInsertRecord, notifyError, showToast]
+  )
+
+  const updateRecord = useCallback(
+    async (dbName: string, tableName: string, id: number, rowData: RowData) => {
+      try {
+        await storeUpdateRecord(dbName, tableName, id, rowData)
+        showToast('Guardado.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo guardar: ' + errorMessage(err))
+        throw err
+      }
+    },
+    [storeUpdateRecord, notifyError, showToast]
+  )
+
+  const deleteRecord = useCallback(
+    async (dbName: string, tableName: string, id: number) => {
+      try {
+        await storeDeleteRecord(dbName, tableName, id)
+        showToast('Registro eliminado.', 'success')
+      } catch (err: unknown) {
+        notifyError('No se pudo eliminar: ' + errorMessage(err))
+      }
+    },
+    [storeDeleteRecord, notifyError, showToast]
+  )
+
+  return {
+    tables,
+    currentTable,
+    columns,
+    rows,
+    selectedRowId,
+    loading,
+    fetchTables,
+    createTable,
+    dropTable,
+    setCurrentTable: storeSetCurrentTable,
+    fetchRecords,
+    insertRecord,
+    updateRecord,
+    deleteRecord,
+    selectRow: storeSelectRow,
+    reset: storeReset
+  }
+}
+</file>
+
+<file path="src/hooks/useToast.ts">
+import { useCallback } from 'react'
+import { useToastStore } from '@/stores/toastStore'
+import type { ToastType } from '@/stores/toastStore'
+
+export function useToast() {
+  const { addToast, removeToast } = useToastStore()
+
+  const showToast = useCallback(
+    (message: string, type: ToastType = 'info') => {
+      addToast(message, type)
+    },
+    [addToast]
+  )
+
+  return { showToast, removeToast }
+}
+</file>
+
+<file path="src/services/api.ts">
+export const api = window.api
+</file>
+
+<file path="src/stores/builderStore.ts">
+import { create } from 'zustand'
+import type { ColumnType } from '@/types/table'
+
+export type BuilderStep = 'name' | 'count' | 'cols'
+
+export interface BuilderColumn {
+  name: string
+  type: ColumnType
+  state: 'pending' | 'naming' | 'choosing' | 'done'
+}
+
+interface BuilderState {
+  step: BuilderStep
+  tableName: string
+  colCount: number
+  columns: BuilderColumn[]
+  openDropdownIndex: number | null
+
+  setStep: (step: BuilderStep) => void
+  setTableName: (name: string) => void
+  setColCount: (count: number) => void
+  initColumns: (count: number) => void
+  setColumnName: (index: number, name: string) => void
+  setColumnType: (index: number, type: ColumnType) => void
+  setColumnState: (index: number, state: BuilderColumn['state']) => void
+  setOpenDropdown: (index: number | null) => void
+  reset: () => void
+}
+
+const initialColumns = (): BuilderColumn[] => []
+
+export const useBuilderStore = create<BuilderState>((set) => ({
+  step: 'name',
+  tableName: '',
+  colCount: 0,
+  columns: initialColumns(),
+  openDropdownIndex: null,
+
+  setStep: (step) => set({ step }),
+
+  setTableName: (name) => set({ tableName: name }),
+
+  setColCount: (count) => set({ colCount: count }),
+
+  initColumns: (count) => {
+    set((state) => {
+      const existing = state.columns
+      if (existing.length === count) return state
+
+      const cols: BuilderColumn[] = Array.from({ length: count }, (_, i) => ({
+        name: existing[i]?.name ?? '',
+        type: existing[i]?.type ?? 'INTEGER',
+        state: existing[i]?.state ?? 'pending'
+      }))
+      return { columns: cols }
+    })
+  },
+
+  setColumnName: (index, name) =>
+    set((state) => ({
+      columns: state.columns.map((c, i) => (i === index ? { ...c, name } : c))
+    })),
+
+  setColumnType: (index, type) =>
+    set((state) => ({
+      columns: state.columns.map((c, i) => (i === index ? { ...c, type } : c))
+    })),
+
+  setColumnState: (index, colState) =>
+    set((state) => ({
+      columns: state.columns.map((c, i) => (i === index ? { ...c, state: colState } : c))
+    })),
+
+  setOpenDropdown: (index) => set({ openDropdownIndex: index }),
+
+  reset: () =>
+    set({
+      step: 'name',
+      tableName: '',
+      colCount: 0,
+      columns: [],
+      openDropdownIndex: null
+    })
+}))
+</file>
+
+<file path="src/stores/dbStore.ts">
+import { create } from 'zustand'
+import { api } from '@/services/api'
+import type { DbInfo } from '@/types/database'
+import type { DbResetResult } from '@/types/electron'
+
+interface DbState {
+  databases: DbInfo[]
+  currentDb: string | null
+  loading: boolean
+  error: string | null
+  fetchToken: number
+  fetchDatabases: () => Promise<void>
+  createDatabase: (name: string) => Promise<void>
+  deleteDatabase: (name: string) => Promise<void>
+  resetAll: () => Promise<DbResetResult>
+  setCurrentDb: (name: string | null) => void
+}
+
+export const useDbStore = create<DbState>((set, get) => ({
+  databases: [],
+  currentDb: null,
+  loading: false,
+  error: null,
+  fetchToken: 0,
+
+  fetchDatabases: async () => {
+    const token = get().fetchToken + 1
+    set({ loading: true, error: null, fetchToken: token })
+
+    const dbs = await api.db.list()
+
+    if (get().fetchToken !== token) {
+      return
+    }
+
+    set({ databases: dbs, loading: false })
+  },
+
+  createDatabase: async (name: string) => {
+    await api.db.create(name)
+    await get().fetchDatabases()
+  },
+
+  deleteDatabase: async (name: string) => {
+    await api.db.remove(name)
+
+    if (get().currentDb === name) {
+      set({ currentDb: null })
+    }
+
+    await get().fetchDatabases()
+  },
+
+  resetAll: async () => {
+    const result = await api.db.reset()
+
+    set({
+      databases: [],
+      currentDb: null,
+      loading: false,
+      error: null,
+      fetchToken: get().fetchToken + 1
+    })
+
+    return result
+  },
+
+  setCurrentDb: (name: string | null) => set({ currentDb: name })
+}))
+</file>
+
+<file path="src/stores/tableStore.ts">
+import { create } from 'zustand'
+import { api } from '@/services/api'
+import type { TableInfo, ColumnDef, ColumnMeta } from '@/types/table'
+import type { RowData } from '@/types/record'
+
+interface TableState {
+  tables: TableInfo[]
+  currentTable: string | null
+  columns: ColumnMeta[]
+  rows: RowData[]
+  selectedRowId: number | null
+  loading: boolean
+  fetchToken: number
+  fetchTables: (dbName: string) => Promise<void>
+  createTable: (dbName: string, tableName: string, columns: ColumnDef[]) => Promise<void>
+  dropTable: (dbName: string, tableName: string) => Promise<void>
+  setCurrentTable: (name: string | null) => void
+  fetchRecords: (dbName: string, tableName: string) => Promise<void>
+  insertRecord: (dbName: string, tableName: string, rowData: RowData) => Promise<void>
+  updateRecord: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<void>
+  deleteRecord: (dbName: string, tableName: string, id: number) => Promise<void>
+  selectRow: (id: number | null) => void
+  reset: () => void
+}
+
+export const useTableStore = create<TableState>((set, get) => ({
+  tables: [],
+  currentTable: null,
+  columns: [],
+  rows: [],
+  selectedRowId: null,
+  loading: false,
+  fetchToken: 0,
+
+  fetchTables: async (dbName: string) => {
+    const token = get().fetchToken + 1
+    set({ loading: true, fetchToken: token })
+    try {
+      const tables = await api.table.list(dbName)
+      if (get().fetchToken !== token) return
+      set({ tables, loading: false })
+    } catch (err) {
+      if (get().fetchToken === token) set({ loading: false })
+      throw err
+    }
+  },
+
+  createTable: async (dbName: string, tableName: string, columns: ColumnDef[]) => {
+    await api.table.create(dbName, tableName, columns)
+    await get().fetchTables(dbName)
+  },
+
+  dropTable: async (dbName: string, tableName: string) => {
+    await api.table.drop(dbName, tableName)
+    if (get().currentTable === tableName) {
+      set({ currentTable: null, columns: [], rows: [], selectedRowId: null })
+    }
+    await get().fetchTables(dbName)
+  },
+
+  setCurrentTable: (name: string | null) => set({ currentTable: name, selectedRowId: null }),
+
+  fetchRecords: async (dbName: string, tableName: string) => {
+    const token = get().fetchToken + 1
+    set({ loading: true, fetchToken: token })
+    try {
+      const data = await api.record.select(dbName, tableName)
+      if (get().fetchToken !== token) return
+      set({ columns: data.columns, rows: data.rows, loading: false })
+    } catch (err) {
+      if (get().fetchToken === token) set({ loading: false })
+      throw err
+    }
+  },
+
+  insertRecord: async (dbName: string, tableName: string, rowData: RowData) => {
+    await api.record.insert(dbName, tableName, rowData)
+    await get().fetchRecords(dbName, tableName)
+  },
+
+  updateRecord: async (dbName: string, tableName: string, id: number, rowData: RowData) => {
+    await api.record.update(dbName, tableName, id, rowData)
+    await get().fetchRecords(dbName, tableName)
+  },
+
+  deleteRecord: async (dbName: string, tableName: string, id: number) => {
+    await api.record.remove(dbName, tableName, id)
+    if (get().selectedRowId === id) {
+      set({ selectedRowId: null })
+    }
+    await get().fetchRecords(dbName, tableName)
+  },
+
+  selectRow: (id: number | null) => set({ selectedRowId: id }),
+
+  reset: () =>
+    set({
+      tables: [],
+      currentTable: null,
+      columns: [],
+      rows: [],
+      selectedRowId: null,
+      loading: false,
+      fetchToken: get().fetchToken + 1
+    })
+}))
+</file>
+
+<file path="src/stores/toastStore.ts">
+import { create } from 'zustand'
+
+export type ToastType = 'info' | 'success' | 'error'
+
+export const TOASTDURATIONMS = 3000
+export const TOASTEXITMS = 220
+
+const MAX_TOASTS = 5
+
+interface ToastItem {
+  id: number
+  message: string
+  type: ToastType
+  leaving: boolean
+}
+
+interface ToastState {
+  toasts: ToastItem[]
+  nextId: number
+  addToast: (message: string, type?: ToastType) => void
+  removeToast: (id: number) => void
+}
+
+const timers = new Map>()
+
+function clearTimer(id: number): void {
+  const timer = timers.get(id)
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    timers.delete(id)
+  }
+}
+
+export const useToastStore = create((set, get) => {
+  const beginExit = (id: number) => {
+    const active = get().toasts.some((t) => t.id === id && !t.leaving)
+    if (!active) return
+    set((state) => ({
+      toasts: state.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t))
+    }))
+    clearTimer(id)
+    timers.set(
+      id,
+      setTimeout(() => {
+        clearTimer(id)
+        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }))
+      }, TOASTEXITMS)
+    )
+  }
+
+  const scheduleLife = (id: number) => {
+    clearTimer(id)
+    timers.set(
+      id,
+      setTimeout(() => beginExit(id), TOASTDURATIONMS)
+    )
+  }
+
+  return {
+    toasts: [],
+    nextId: 1,
+    addToast: (message, type = 'info') => {
+      const state = get()
+      const existing = state.toasts.find(
+        (t) => t.message === message && t.type === type
+      )
+      if (existing) {
+        if (existing.leaving) {
+          set((prev) => ({
+            toasts: prev.toasts.map((t) =>
+              t.id === existing.id ? { ...t, leaving: false } : t
+            )
+          }))
+        }
+        scheduleLife(existing.id)
+        return
+      }
+      const id = state.nextId
+      const toast: ToastItem = { id, message, type, leaving: false }
+      let toasts = state.toasts
+      if (toasts.length >= MAX_TOASTS) {
+        clearTimer(toasts[0].id)
+        toasts = toasts.slice(1)
+      }
+      set({ toasts: [...toasts, toast], nextId: id + 1 })
+      scheduleLife(id)
+    },
+    removeToast: (id) => beginExit(id)
+  }
+})
+</file>
+
+<file path="src/stores/uiStore.ts">
+import { create } from 'zustand'
+
+export type AppView = 'home' | 'database'
+export type DbPane = 'table' | 'empty' | 'builder' | 'overview'
+
+interface ModalAction {
+  label: string
+  variant?: 'default' | 'primary' | 'danger' | 'ghost'
+  onClick: () => void
+}
+
+interface ModalState {
+  open: boolean
+  title: string
+  body: string
+  actions: ModalAction[]
+}
+
+interface UiState {
+  currentView: AppView
+  currentPane: DbPane
+  sidebarWidth: number
+  tableMenuOpen: boolean
+  modal: ModalState
+
+  setView: (view: AppView) => void
+  setPane: (pane: DbPane) => void
+  setSidebarWidth: (width: number) => void
+  toggleTableMenu: () => void
+  closeTableMenu: () => void
+  openModal: (title: string, body: string, actions: ModalAction[]) => void
+  closeModal: () => void
+}
+
+const getSavedWidth = (): number => {
+  try {
+    const saved = localStorage.getItem('gestorDbSidebarWidth')
+    if (saved) {
+      const n = parseInt(saved, 10)
+      if (!isNaN(n)) return Math.max(180, Math.min(420, n))
+    }
+  } catch {}
+  return 240
+}
+
+export const useUiStore = create<UiState>((set) => ({
+  currentView: 'home',
+  currentPane: 'empty',
+  sidebarWidth: getSavedWidth(),
+  tableMenuOpen: false,
+  modal: { open: false, title: '', body: '', actions: [] },
+
+  setView: (view) => set({ currentView: view }),
+  setPane: (pane) => set({ currentPane: pane }),
+
+  setSidebarWidth: (width) => {
+    const clamped = Math.max(180, Math.min(420, width))
+    try { localStorage.setItem('gestorDbSidebarWidth', String(clamped)) } catch {}
+    set({ sidebarWidth: clamped })
+  },
+
+  toggleTableMenu: () => set((s) => ({ tableMenuOpen: !s.tableMenuOpen })),
+  closeTableMenu: () => set({ tableMenuOpen: false }),
+
+  openModal: (title, body, actions) =>
+    set({ modal: { open: true, title, body, actions } }),
+  closeModal: () =>
+    set({ modal: { open: false, title: '', body: '', actions: [] } })
+}))
+</file>
+
+<file path="src/types/database.ts">
+export interface DbInfo {
+  name: string
+  displayName: string
+  size: number
+  mtime: string
+}
+
+export interface DbCreateResult {
+  ok: boolean
+  name: string
+  displayName: string
+}
+
+export interface OkResult {
+  ok: boolean
+}
+</file>
+
+<file path="src/types/electron.d.ts">
+import type { DbInfo, DbCreateResult, OkResult } from '@/types/database'
+import type { TableInfo, ColumnDef } from '@/types/table'
+import type { SelectResult, InsertResult, RowData } from '@/types/record'
+
+export interface DbResetResult {
+  ok: boolean
+  removed: number
+}
+
+export interface ElectronApi {
+  db: {
+    list: () => Promise<DbInfo[]>
+    create: (name: string) => Promise<DbCreateResult>
+    remove: (name: string) => Promise<OkResult>
+    reset: () => Promise<DbResetResult>
+    dir: () => Promise<string>
+  }
+  table: {
+    list: (dbName: string) => Promise<TableInfo[]>
+    create: (dbName: string, tableName: string, columns: ColumnDef[]) => Promise<OkResult>
+    drop: (dbName: string, tableName: string) => Promise<OkResult>
+  }
+  record: {
+    select: (dbName: string, tableName: string) => Promise<SelectResult>
+    insert: (dbName: string, tableName: string, rowData: RowData) => Promise<InsertResult>
+    update: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<OkResult>
+    remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
+  }
+}
+
+declare global {
+  interface Window {
+    api: ElectronApi
+  }
+}
+</file>
+
+<file path="src/types/record.ts">
+import type { ColumnMeta } from './table'
+
+export type RowData = Record<string, string | number | boolean | null>
+
+export interface SelectResult {
+  columns: ColumnMeta[]
+  rows: RowData[]
+}
+
+export interface InsertResult {
+  ok: boolean
+  id: number
+}
+</file>
+
+<file path="src/types/table.ts">
+export type ColumnType = 'INTEGER' | 'REAL' | 'TEXT' | 'BOOLEAN' | 'LIBRE'
+
+export interface ColumnDef {
+  name: string
+  type: ColumnType
+}
+
+export interface ColumnMeta {
+  col_name: string
+  col_type: ColumnType
+}
+
+export interface TableInfo {
+  name: string
+  columns: string[]
+  types: ColumnMeta[]
+  rowCount: number
+}
+</file>
+
+<file path="src/utils/constants.ts">
+import type { ColumnType } from '@/types/table'
+
+export const COLUMN_TYPES: Record<ColumnType, string> = {
+  INTEGER: 'Entero',
+  REAL: 'Flotante',
+  TEXT: 'Cadena',
+  BOOLEAN: 'Booleano',
+  LIBRE: 'Libre'
+}
+
+export const COLUMN_TYPE_KEYS = Object.keys(COLUMN_TYPES) as ColumnType[]
+
+export const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
+
+export const VALID_THEMES = ['dark', 'light'] as const
+</file>
+
+<file path="src/utils/format.ts">
+export function fmtBytes(n: number): string {
+  if (n < 1024) return n + ' B'
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'
+  return (n / 1048576).toFixed(1) + ' MB'
+}
+
+export function fmtDate(d: string | Date): string {
+  try {
+    return new Date(d).toLocaleString()
+  } catch {
+    return ''
+  }
+}
+
+export function formatValue(val: unknown, type: string): string {
+  if (type === 'BOOLEAN') {
+    if (val === 1 || val === true) return 'true'
+    if (val === 0 || val === false) return 'false'
+  }
+  return String(val)
+}
+</file>
+
+<file path="src/utils/validation.ts">
+import type { ColumnType } from '@/types/table'
+
+interface ValidationResult {
+  ok: boolean
+  error?: string
+}
+
+export function clientValidate(value: string, type: ColumnType): ValidationResult {
+  if (type === 'LIBRE') return { ok: true }
+  if (value === '' || value === null || value === undefined) return { ok: true }
+
+  if (type === 'INTEGER') {
+    if (!/^-?\d+$/.test(value.trim())) return { ok: false, error: 'Debe ser un entero.' }
+  } else if (type === 'REAL') {
+    if (!/^-?\d+(\.\d+)?$/.test(value.trim())) return { ok: false, error: 'Debe ser un flotante.' }
+  } else if (type === 'BOOLEAN') {
+    const v = value.trim().toLowerCase()
+    if (!['true', 'false', '1', '0', 'verdadero', 'falso'].includes(v)) {
+      return { ok: false, error: 'Debe ser true o false.' }
+    }
+  }
+  return { ok: true }
+}
+
+export function parseByType(val: string, type: ColumnType): string | number | null {
+  if (val === '') return null
+  if (type === 'INTEGER') return parseInt(val, 10)
+  if (type === 'REAL') return parseFloat(val)
+  if (type === 'BOOLEAN') {
+    const v = val.trim().toLowerCase()
+    return (v === 'true' || v === '1' || v === 'verdadero') ? 1 : 0
+  }
+  return val
+}
+</file>
+
+<file path="src/main.tsx">
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App'
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+)
+</file>
+
+<file path="electron.vite.config.ts">
+import { resolve } from 'path'
+import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import react from '@vitejs/plugin-react'
+
+export default defineConfig({
+  main: {
+    plugins: [externalizeDepsPlugin()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('electron/main.ts')
+        },
+        output: {
+          format: 'cjs'
+        }
+      }
+    },
+    resolve: {
+      alias: {
+        '@electron': resolve('electron')
+      }
+    }
+  },
+  preload: {
+    plugins: [externalizeDepsPlugin()],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('electron/preload.ts')
+        },
+        output: {
+          format: 'cjs'
+        }
+      }
+    }
+  },
+  renderer: {
+    root: '.',
+    build: {
+      rollupOptions: {
+        input: resolve('index.html')
+      }
+    },
+    resolve: {
+      alias: {
+        '@': resolve('src')
+      }
+    },
+    plugins: [react()]
+  }
+})
+</file>
+
+<file path="index.html">
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestor DB</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
+</file>
+
+<file path="tsconfig.json">
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.web.json" }
+  ]
+}
+</file>
+
+<file path="tsconfig.node.json">
+{
+  "compilerOptions": {
+    "composite": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "outDir": "./out",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "types": ["electron-vite/node"]
+  },
+  "include": [
+    "electron/**/*",
+    "electron.vite.config.*",
+    "vite.config.*"
+  ]
+}
+</file>
+
+<file path="tsconfig.web.json">
+{
+  "compilerOptions": {
+    "composite": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "outDir": "./out",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+    "types": ["electron-vite/client"]
+  },
+  "include": [
+    "src/**/*"
+  ]
+}
+</file>
+
 <file path="src/components/builder/BuilderStyles.tsx">
 import styled, { keyframes } from 'styled-components'
 import { Check } from 'lucide-react'
@@ -1753,30 +2520,18 @@ export function StepIndicatorRow({ step }: { step: number }) {
 </file>
 
 <file path="src/components/builder/StepColumns.tsx">
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useEffect } from 'react'
 import styled, { keyframes } from 'styled-components'
-import { Minus, Plus } from 'lucide-react'
+import { ChevronDown, Type, Check, AlertTriangle } from 'lucide-react'
+import { Input, FieldHint } from '@/styles/components/Input'
 import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
+import { COLUMN_TYPES, IDENT_RE } from '@/utils/constants'
+import type { ColumnType } from '@/types/table'
 
-const MIN_COLUMNS = 1
-const MAX_COLUMNS = 50
-
-function clampCount(n: number): number {
-  return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
-}
-
-const Center = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0 4px;
-`
-
-const displayPop = keyframes`
+const rowIn = keyframes`
   from {
-    opacity: 0.35;
-    transform: translateY(4px);
+    opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -1784,65 +2539,105 @@ const displayPop = keyframes`
   }
 `
 
-const CountDisplay = styled.div`
-  font-size: 44px;
-  font-weight: 300;
-  line-height: 1;
-  color: ${({ theme }) => theme.accent};
-  font-variant-numeric: tabular-nums;
-  animation: ${displayPop} 0.18s ease;
-`
-
-const CountLabel = styled.span`
-  font-size: 12px;
-  color: ${({ theme }) => theme.textDim};
-`
-
-const Stepper = styled.div`
+const FieldList = styled.div`
   display: flex;
-  align-items: stretch;
-  margin-top: 4px;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+`
+
+const FieldRow = styled.div<{ $open?: boolean; $error?: boolean; $delay: number }>`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 8px 8px 12px;
   background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
+  border: 1px solid
+    ${({ $open, $error, theme }) =>
+      $error ? theme.danger : $open ? theme.accent : theme.border};
   border-radius: 8px;
-  overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  animation: ${rowIn} 0.28s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+
+  &:hover {
+    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
+  }
 
   &:focus-within {
-    border-color: ${({ theme }) => theme.accent};
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim};
+    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
+    box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
   }
 `
 
-const StepButton = styled.button`
+const FieldIndex = styled.span`
+  min-width: 22px;
+  text-align: right;
+  flex-shrink: 0;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const FieldInput = styled(Input)`
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 13px;
+
+  &:focus {
+    box-shadow: none;
+    border-color: transparent;
+  }
+`
+
+const FieldWarn = styled.span`
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  background: ${({ theme }) => theme.bgElev2};
+  flex-shrink: 0;
+  color: ${({ theme }) => theme.danger};
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+`
+
+const TypeDropdown = styled.div`
+  position: relative;
+  flex-shrink: 0;
+`
+
+const TypeTrigger = styled.button<{ $open: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 112px;
+  padding: 5px 8px;
+  background: ${({ theme }) => theme.bgHover};
   border: none;
+  border-radius: 5px;
   color: ${({ theme }) => theme.textDim};
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 
   svg {
-    width: 17px;
-    height: 17px;
+    width: 14px;
+    height: 14px;
   }
 
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.bgHover};
-    color: ${({ theme }) => theme.accent};
-  }
-
-  &:active:not(:disabled) {
-    background: ${({ theme }) => theme.accentDim};
-    color: ${({ theme }) => theme.accent};
-  }
-
-  &:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
+  &:hover {
+    background: ${({ theme }) => theme.bgElev2};
+    color: ${({ theme }) => theme.text};
   }
 
   &:focus-visible {
@@ -1851,170 +2646,195 @@ const StepButton = styled.button`
   }
 `
 
-const StepDivider = styled.span`
-  width: 1px;
-  background: ${({ theme }) => theme.borderSoft};
+const ChevronWrap = styled.span<{ $open: boolean }>`
+  display: flex;
+  margin-left: auto;
+  transition: transform 0.15s ease;
+  transform: ${({ $open }) => ($open ? 'rotate(180deg)' : 'none')};
 `
 
-const CountInput = styled.input`
-  width: 96px;
-  padding: 10px 4px;
-  background: transparent;
+const TypeMenu = styled.div<{ $open: boolean }>`
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 160px;
+  padding: 5px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+  z-index: 50;
+  opacity: ${({ $open }) => ($open ? 1 : 0)};
+  transform: ${({ $open }) => ($open ? 'none' : 'translateY(-4px)')};
+  pointer-events: ${({ $open }) => ($open ? 'auto' : 'none')};
+  transition: opacity 0.12s ease, transform 0.12s ease;
+`
+
+const TypeOption = styled.button<{ $selected: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
   border: none;
-  color: ${({ theme }) => theme.accent};
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 20px;
-  font-weight: 600;
-  text-align: center;
-  user-select: text;
+  border-radius: 5px;
+  background: ${({ $selected, theme }) => ($selected ? theme.accentDim : 'transparent')};
+  color: ${({ $selected, theme }) => ($selected ? theme.accent : theme.text)};
+  text-align: left;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.08s ease;
 
-  &:focus {
-    outline: none;
+  &:hover {
+    background: ${({ theme }) => theme.bgHover};
   }
 
-  &::placeholder {
-    color: ${({ theme }) => theme.textDim};
-    opacity: 0.5;
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
   }
 `
 
-const Hint = styled.p`
-  margin: 0;
-  font-size: 11.5px;
+const TypeOptionMeta = styled.span`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+`
+
+const TypeHint = styled.span`
+  font-size: 10px;
   color: ${({ theme }) => theme.textDim};
-  text-align: center;
+  opacity: 0.6;
 `
 
-export function StepCount({
-  value,
-  onChange
+export function StepColumns({
+  columns,
+  openDropdownIndex,
+  onNameChange,
+  onTypeChange,
+  onToggleDropdown,
+  onFinish
 }: {
-  value: number
-  onChange: (v: number) => void
+  columns: { name: string; type: ColumnType }[]
+  openDropdownIndex: number | null
+  onNameChange: (index: number, name: string) => void
+  onTypeChange: (index: number, type: ColumnType) => void
+  onToggleDropdown: (index: number | null) => void
+  onFinish?: () => void
 }) {
-  const [draft, setDraft] = useState<string>(() =>
-    value >= MIN_COLUMNS ? String(value) : ''
-  )
-  const inputRef = useRef<HTMLInputElement>(null)
-  const stepRef = useRef<(delta: number) => void>(() => undefined)
-
-  const commit = (next: number) => {
-    const clamped = clampCount(next)
-    setDraft(String(clamped))
-    onChange(clamped)
-  }
-
-  const step = (delta: number) => {
-    commit(value + delta)
-  }
-
-  stepRef.current = step
+  const typeEntries = Object.entries(COLUMN_TYPES) as [ColumnType, string][]
 
   useEffect(() => {
-    if (value < MIN_COLUMNS) {
-      setDraft(String(MIN_COLUMNS))
-      onChange(MIN_COLUMNS)
+    if (openDropdownIndex === null) return
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('[data-type-dropdown]')) onToggleDropdown(null)
     }
-  }, [])
-
-  useEffect(() => {
-    if (value < MIN_COLUMNS) return
-    setDraft((prev) => {
-      if (prev === '') return prev
-      const parsed = parseInt(prev, 10)
-      if (!isNaN(parsed) && clampCount(parsed) === value) return prev
-      return String(value)
-    })
-  }, [value])
-
-  useEffect(() => {
-    const el = inputRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (document.activeElement !== el) return
-      e.preventDefault()
-      stepRef.current(e.deltaY < 0 ? 1 : -1)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onToggleDropdown(null)
     }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
-
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 2)
-    setDraft(raw)
-    if (raw === '') return
-    onChange(clampCount(parseInt(raw, 10)))
-  }
-
-  const handleBlur = () => {
-    const parsed = parseInt(draft, 10)
-    if (draft === '' || isNaN(parsed)) {
-      setDraft(String(value))
-      return
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
     }
-    setDraft(String(clampCount(parsed)))
-  }
+  }, [openDropdownIndex, onToggleDropdown])
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      step(1)
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      step(-1)
-    } else if (e.key === 'Enter') {
-      inputRef.current?.blur()
-    }
+  const nameCounts = new Map<string, number>()
+  for (const c of columns) {
+    const key = c.name.trim().toLowerCase()
+    if (key) nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
   }
 
   return (
     <BuilderCard>
-      <BuilderTitle>Paso 2: Numero de columnas</BuilderTitle>
+      <BuilderTitle>Paso 3: Configurar columnas</BuilderTitle>
       <BuilderDesc>
-        Define cuantas columnas tendra tu tabla. Usa los botones, las flechas del teclado o la
-        rueda del mouse para ajustar el valor.
+        Asigna un nombre y tipo de dato a cada columna. El tipo determina que valores puede almacenar.
       </BuilderDesc>
-      <Center>
-        <CountDisplay key={value}>{value}</CountDisplay>
-        <CountLabel>{value === 1 ? 'columna' : 'columnas'}</CountLabel>
-        <Stepper>
-          <StepButton
-            type="button"
-            onClick={() => step(-1)}
-            disabled={value <= MIN_COLUMNS}
-            aria-label="Disminuir columnas"
-          >
-            <Minus />
-          </StepButton>
-          <StepDivider />
-          <CountInput
-            ref={inputRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            spellCheck={false}
-            value={draft}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onBlur={handleBlur}
-            placeholder={String(value)}
-            aria-label="Numero de columnas"
-            autoFocus
-          />
-          <StepDivider />
-          <StepButton
-            type="button"
-            onClick={() => step(1)}
-            disabled={value >= MAX_COLUMNS}
-            aria-label="Aumentar columnas"
-          >
-            <Plus />
-          </StepButton>
-        </Stepper>
-        <Hint>
-          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}
-        </Hint>
-      </Center>
+      <FieldList>
+        {columns.map((col, i) => {
+          const trimmed = col.name.trim()
+          const key = trimmed.toLowerCase()
+          const isInvalid = trimmed !== '' && !IDENT_RE.test(trimmed)
+          const isDuplicate = key !== '' && (nameCounts.get(key) ?? 0) > 1
+          const hasError = isInvalid || isDuplicate
+          const errorTitle = isDuplicate
+            ? 'Columna duplicada'
+            : isInvalid
+              ? 'Nombre de columna invalido'
+              : undefined
+          const isOpen = openDropdownIndex === i
+          return (
+            <FieldRow key={i} $open={isOpen} $error={hasError} $delay={Math.min(i, 10) * 22}>
+              <FieldIndex>{i + 1}.</FieldIndex>
+              <FieldInput
+                value={col.name}
+                onChange={(e) => onNameChange(i, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && onFinish) {
+                    e.preventDefault()
+                    onFinish()
+                  }
+                }}
+                placeholder={'columna_' + (i + 1)}
+                autoComplete="off"
+                spellCheck={false}
+                autoFocus={i === 0}
+                aria-invalid={hasError}
+                title={errorTitle}
+              />
+              {hasError && (
+                <FieldWarn title={errorTitle}>
+                  <AlertTriangle />
+                </FieldWarn>
+              )}
+              <TypeDropdown data-type-dropdown>
+                <TypeTrigger
+                  $open={isOpen}
+                  onClick={() => onToggleDropdown(isOpen ? null : i)}
+                  aria-haspopup="listbox"
+                  aria-expanded={isOpen}
+                >
+                  <Type size={12} />
+                  {COLUMN_TYPES[col.type] || col.type}
+                  <ChevronWrap $open={isOpen}>
+                    <ChevronDown size={12} />
+                  </ChevronWrap>
+                </TypeTrigger>
+                <TypeMenu $open={isOpen} role="listbox">
+                  {typeEntries.map(([typeKey, label]) => {
+                    const selected = typeKey === col.type
+                    return (
+                      <TypeOption
+                        key={typeKey}
+                        $selected={selected}
+                        role="option"
+                        aria-selected={selected}
+                        onClick={() => {
+                          onTypeChange(i, typeKey)
+                          onToggleDropdown(null)
+                        }}
+                      >
+                        {label}
+                        <TypeOptionMeta>
+                          <TypeHint>{typeKey}</TypeHint>
+                          {selected && <Check size={13} strokeWidth={3} />}
+                        </TypeOptionMeta>
+                      </TypeOption>
+                    )
+                  })}
+                </TypeMenu>
+              </TypeDropdown>
+            </FieldRow>
+          )
+        })}
+      </FieldList>
+      <FieldHint>
+        Presiona <Kbd>Enter</Kbd> para finalizar
+      </FieldHint>
     </BuilderCard>
   )
 }
@@ -2027,7 +2847,7 @@ import { Minus, Plus } from 'lucide-react'
 import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
 
 const MIN_COLUMNS = 1
-const MAX_COLUMNS = 50
+const MAX_COLUMNS = 200
 
 function clampCount(n: number): number {
   return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
@@ -2139,11 +2959,6 @@ const CountInput = styled.input`
   &:focus {
     outline: none;
   }
-
-  &::placeholder {
-    color: ${({ theme }) => theme.textDim};
-    opacity: 0.5;
-  }
 `
 
 const Hint = styled.p`
@@ -2208,10 +3023,14 @@ export function StepCount({
   }, [])
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 2)
-    setDraft(raw)
-    if (raw === '') return
-    onChange(clampCount(parseInt(raw, 10)))
+    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+    if (raw === '') {
+      setDraft('')
+      return
+    }
+    const clamped = clampCount(parseInt(raw, 10))
+    setDraft(String(clamped))
+    onChange(clamped)
   }
 
   const handleBlur = () => {
@@ -2265,7 +3084,6 @@ export function StepCount({
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             onBlur={handleBlur}
-            placeholder={String(value)}
             aria-label="Numero de columnas"
             autoFocus
           />
@@ -3192,11 +4010,38 @@ export function ResetButton() {
 <file path="src/components/common/Toast.tsx">
 import styled, { keyframes } from 'styled-components'
 import { X, CheckCircle, AlertTriangle, Info } from 'lucide-react'
-import { useToastStore } from '@/stores/toastStore'
+import { useToastStore, TOAST_DURATION_MS, TOAST_EXIT_MS } from '@/stores/toastStore'
+import type { ToastType } from '@/stores/toastStore'
 
 const slideIn = keyframes`
-  from { opacity: 0; transform: translateX(24px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`
+
+const slideOut = keyframes`
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+`
+
+const progressDrain = keyframes`
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
 `
 
 const Container = styled.div`
@@ -3210,29 +4055,30 @@ const Container = styled.div`
   pointer-events: none;
 `
 
-const ToastEl = styled.div<{ $type: 'success' | 'error' | 'info' }>`
+const ToastEl = styled.div<{ $type: ToastType; $leaving: boolean }>`
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 12px 14px 15px;
   background: ${({ theme }) => theme.bg};
   border: 1px solid ${({ theme }) => theme.border};
   border-radius: 8px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
-  animation: ${slideIn} 0.25s ease;
   pointer-events: auto;
   max-width: 380px;
   min-width: 280px;
+  overflow: hidden;
+  animation: ${({ $leaving }) => ($leaving ? slideOut : slideIn)}
+    ${({ $leaving }) => ($leaving ? TOAST_EXIT_MS : 250)}ms ease forwards;
 
-  svg {
+  > svg {
     width: 18px;
     height: 18px;
     flex-shrink: 0;
     margin-top: 1px;
     color: ${({ $type, theme }) =>
-      $type === 'success' ? theme.ok :
-      $type === 'error' ? theme.danger :
-      theme.accent};
+      $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
   }
 `
 
@@ -3257,12 +4103,40 @@ const ToastClose = styled.button`
   flex-shrink: 0;
   transition: all 0.12s ease;
 
-  svg { width: 14px; height: 14px; }
+  svg {
+    width: 14px;
+    height: 14px;
+  }
 
   &:hover {
     background: ${({ theme }) => theme.bgHover};
     color: ${({ theme }) => theme.text};
   }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+`
+
+const ProgressTrack = styled.div<{ $leaving: boolean }>`
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: ${({ theme }) => theme.bgHover};
+  opacity: ${({ $leaving }) => ($leaving ? 0 : 1)};
+  transition: opacity 0.15s ease;
+`
+
+const ProgressBar = styled.div<{ $type: ToastType }>`
+  height: 100%;
+  width: 100%;
+  background: ${({ $type, theme }) =>
+    $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
+  opacity: 0.65;
+  animation: ${progressDrain} ${TOAST_DURATION_MS}ms linear forwards;
 `
 
 const iconMap = {
@@ -3280,12 +4154,20 @@ export function ToastContainer() {
       {toasts.map((t) => {
         const Icon = iconMap[t.type]
         return (
-          <ToastEl key={t.id} $type={t.type}>
+          <ToastEl
+            key={t.id + '-' + (t.leaving ? 'out' : 'in')}
+            $type={t.type}
+            $leaving={t.leaving}
+            role="status"
+          >
             <Icon />
             <ToastMsg>{t.message}</ToastMsg>
             <ToastClose onClick={() => removeToast(t.id)} aria-label="Cerrar">
               <X />
             </ToastClose>
+            <ProgressTrack $leaving={t.leaving} aria-hidden="true">
+              <ProgressBar $type={t.type} />
+            </ProgressTrack>
           </ToastEl>
         )
       })}
@@ -4274,28 +5156,6 @@ export function HomeView() {
       </ModalDialog>
     </ViewSection>
   )
-}
-</file>
-
-<file path="src/components/layout/ResizeHandle.tsx">
-import styled from 'styled-components'
-
-const Handle = styled.div`
-  position: relative;
-  z-index: 2;
-  width: 5px;
-  flex-shrink: 0;
-  cursor: col-resize;
-  background: transparent;
-  transition: background 0.15s;
-
-  &:hover {
-    background: ${({ theme }) => theme.accentDim};
-  }
-`
-
-export function ResizeHandle({ onMouseDown }: { onMouseDown: (e: React.MouseEvent) => void }) {
-  return <Handle onMouseDown={onMouseDown} title="Arrastrar para redimensionar el panel" />
 }
 </file>
 
@@ -5537,786 +6397,6 @@ function EditableCell({
 }
 </file>
 
-<file path="src/hooks/useDb.ts">
-import { useCallback, useRef } from 'react'
-import { useDbStore } from '@/stores/dbStore'
-import { useToast } from './useToast'
-
-const ERROR_DEDUP_WINDOW_MS = 1500
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
-export function useDb() {
-  const databases = useDbStore((s) => s.databases)
-  const currentDb = useDbStore((s) => s.currentDb)
-  const loading = useDbStore((s) => s.loading)
-
-  const storeFetchDatabases = useDbStore((s) => s.fetchDatabases)
-  const storeCreateDatabase = useDbStore((s) => s.createDatabase)
-  const storeDeleteDatabase = useDbStore((s) => s.deleteDatabase)
-  const storeResetAll = useDbStore((s) => s.resetAll)
-  const storeSetCurrentDb = useDbStore((s) => s.setCurrentDb)
-
-  const { showToast } = useToast()
-
-  const lastErrorRef = useRef<{ message: string; at: number } | null>(null)
-
-  const notifyError = useCallback(
-    (message: string) => {
-      const now = Date.now()
-      const last = lastErrorRef.current
-      if (last && last.message === message && now - last.at < ERROR_DEDUP_WINDOW_MS) {
-        return
-      }
-      lastErrorRef.current = { message, at: now }
-      showToast(message, 'error')
-    },
-    [showToast]
-  )
-
-  const fetchDatabases = useCallback(async () => {
-    try {
-      await storeFetchDatabases()
-    } catch (err: unknown) {
-      notifyError('Error al listar bases de datos: ' + errorMessage(err))
-    }
-  }, [storeFetchDatabases, notifyError])
-
-  const createDatabase = useCallback(
-    async (name: string) => {
-      try {
-        await storeCreateDatabase(name)
-        showToast('Base de datos creada.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo crear: ' + errorMessage(err))
-        throw err
-      }
-    },
-    [storeCreateDatabase, notifyError, showToast]
-  )
-
-  const deleteDatabase = useCallback(
-    async (name: string) => {
-      try {
-        await storeDeleteDatabase(name)
-        showToast('Base de datos eliminada.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo eliminar: ' + errorMessage(err))
-      }
-    },
-    [storeDeleteDatabase, notifyError, showToast]
-  )
-
-  const resetAll = useCallback(async () => {
-    try {
-      const result = await storeResetAll()
-      showToast(
-        'Programa reiniciado. Se eliminaron ' + result.removed + ' base(s) de datos.',
-        'success'
-      )
-    } catch (err: unknown) {
-      notifyError('No se pudo reiniciar: ' + errorMessage(err))
-      throw err
-    }
-  }, [storeResetAll, notifyError, showToast])
-
-  return {
-    databases,
-    currentDb,
-    loading,
-    fetchDatabases,
-    createDatabase,
-    deleteDatabase,
-    resetAll,
-    setCurrentDb: storeSetCurrentDb
-  }
-}
-</file>
-
-<file path="src/hooks/useKeyboard.ts">
-import { useEffect } from 'react'
-import { useUiStore } from '@/stores/uiStore'
-import { useTableStore } from '@/stores/tableStore'
-
-export function useKeyboard(handlers: {
-  onEditRow?: () => void
-  onDeleteRow?: () => void
-}) {
-  const { modal, closeModal, tableMenuOpen, closeTableMenu } = useUiStore()
-  const selectedRowId = useTableStore((s) => s.selectedRowId)
-  const currentTable = useTableStore((s) => s.currentTable)
-  const currentPane = useUiStore((s) => s.currentPane)
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (tableMenuOpen) { closeTableMenu(); return }
-        if (modal.open) { closeModal(); return }
-        return
-      }
-
-      const target = e.target as HTMLElement
-      if (target.closest('input, textarea, select')) return
-      if (modal.open) return
-      if (!currentTable || currentPane !== 'table') return
-      if (selectedRowId == null) return
-
-      if (e.key === 'F2') {
-        e.preventDefault()
-        handlers.onEditRow?.()
-      } else if (e.key === 'Delete') {
-        e.preventDefault()
-        handlers.onDeleteRow?.()
-      }
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [modal, tableMenuOpen, closeTableMenu, closeModal, currentTable, currentPane, selectedRowId, handlers])
-}
-</file>
-
-<file path="src/hooks/useModal.ts">
-import { useCallback } from 'react'
-import { useUiStore } from '@/stores/uiStore'
-
-export function useModal() {
-  const { modal, openModal, closeModal } = useUiStore()
-
-  const confirm = useCallback(
-    (title: string, body: string, onConfirm: () => void) => {
-      openModal(title, body, [
-        { label: 'Cancelar', variant: 'ghost', onClick: closeModal },
-        { label: 'Eliminar', variant: 'danger', onClick: onConfirm }
-      ])
-    },
-    [openModal, closeModal]
-  )
-
-  return { modal, openModal, closeModal, confirm }
-}
-</file>
-
-<file path="src/hooks/useResize.ts">
-import { useEffect, useRef, useCallback } from 'react'
-import { useUiStore } from '@/stores/uiStore'
-
-export function useResize() {
-  const { sidebarWidth, setSidebarWidth } = useUiStore()
-  const dragging = useRef(false)
-  const startX = useRef(0)
-  const startW = useRef(0)
-
-  const onMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      dragging.current = true
-      startX.current = e.clientX
-      startW.current = sidebarWidth
-      document.body.style.cursor = 'col-resize'
-      document.body.style.userSelect = 'none'
-      e.preventDefault()
-    },
-    [sidebarWidth]
-  )
-
-  useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => {
-      if (!dragging.current) return
-      const newWidth = startW.current + (e.clientX - startX.current)
-      setSidebarWidth(newWidth)
-    }
-
-    const onMouseUp = () => {
-      if (!dragging.current) return
-      dragging.current = false
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-    }
-
-    window.addEventListener('mousemove', onMouseMove)
-    window.addEventListener('mouseup', onMouseUp)
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseup', onMouseUp)
-    }
-  }, [setSidebarWidth])
-
-  return { sidebarWidth, onMouseDown }
-}
-</file>
-
-<file path="src/hooks/useTable.ts">
-import { useCallback, useRef } from 'react'
-import { useTableStore } from '@/stores/tableStore'
-import { useToast } from './useToast'
-import type { ColumnDef } from '@/types/table'
-import type { RowData } from '@/types/record'
-
-const ERROR_DEDUP_WINDOW_MS = 1500
-
-function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
-export function useTable() {
-  const tables = useTableStore((s) => s.tables)
-  const currentTable = useTableStore((s) => s.currentTable)
-  const columns = useTableStore((s) => s.columns)
-  const rows = useTableStore((s) => s.rows)
-  const selectedRowId = useTableStore((s) => s.selectedRowId)
-  const loading = useTableStore((s) => s.loading)
-
-  const storeFetchTables = useTableStore((s) => s.fetchTables)
-  const storeCreateTable = useTableStore((s) => s.createTable)
-  const storeDropTable = useTableStore((s) => s.dropTable)
-  const storeSetCurrentTable = useTableStore((s) => s.setCurrentTable)
-  const storeFetchRecords = useTableStore((s) => s.fetchRecords)
-  const storeInsertRecord = useTableStore((s) => s.insertRecord)
-  const storeUpdateRecord = useTableStore((s) => s.updateRecord)
-  const storeDeleteRecord = useTableStore((s) => s.deleteRecord)
-  const storeSelectRow = useTableStore((s) => s.selectRow)
-  const storeReset = useTableStore((s) => s.reset)
-
-  const { showToast } = useToast()
-
-  const lastErrorRef = useRef<{ message: string; at: number } | null>(null)
-
-  const notifyError = useCallback(
-    (message: string) => {
-      const now = Date.now()
-      const last = lastErrorRef.current
-      if (last && last.message === message && now - last.at < ERROR_DEDUP_WINDOW_MS) {
-        return
-      }
-      lastErrorRef.current = { message, at: now }
-      showToast(message, 'error')
-    },
-    [showToast]
-  )
-
-  const fetchTables = useCallback(
-    async (dbName: string) => {
-      try {
-        await storeFetchTables(dbName)
-      } catch (err: unknown) {
-        notifyError('Error al abrir la base de datos: ' + errorMessage(err))
-      }
-    },
-    [storeFetchTables, notifyError]
-  )
-
-  const createTable = useCallback(
-    async (dbName: string, tableName: string, cols: ColumnDef[]) => {
-      try {
-        await storeCreateTable(dbName, tableName, cols)
-        showToast('Tabla creada.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo crear la tabla: ' + errorMessage(err))
-        throw err
-      }
-    },
-    [storeCreateTable, notifyError, showToast]
-  )
-
-  const dropTable = useCallback(
-    async (dbName: string, tableName: string) => {
-      try {
-        await storeDropTable(dbName, tableName)
-        showToast('Tabla eliminada.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo eliminar: ' + errorMessage(err))
-      }
-    },
-    [storeDropTable, notifyError, showToast]
-  )
-
-  const fetchRecords = useCallback(
-    async (dbName: string, tableName: string) => {
-      try {
-        await storeFetchRecords(dbName, tableName)
-      } catch (err: unknown) {
-        notifyError('No se pudo cargar la tabla: ' + errorMessage(err))
-      }
-    },
-    [storeFetchRecords, notifyError]
-  )
-
-  const insertRecord = useCallback(
-    async (dbName: string, tableName: string, rowData: RowData) => {
-      try {
-        await storeInsertRecord(dbName, tableName, rowData)
-        showToast('Registro agregado.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo agregar: ' + errorMessage(err))
-        throw err
-      }
-    },
-    [storeInsertRecord, notifyError, showToast]
-  )
-
-  const updateRecord = useCallback(
-    async (dbName: string, tableName: string, id: number, rowData: RowData) => {
-      try {
-        await storeUpdateRecord(dbName, tableName, id, rowData)
-        showToast('Guardado.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo guardar: ' + errorMessage(err))
-        throw err
-      }
-    },
-    [storeUpdateRecord, notifyError, showToast]
-  )
-
-  const deleteRecord = useCallback(
-    async (dbName: string, tableName: string, id: number) => {
-      try {
-        await storeDeleteRecord(dbName, tableName, id)
-        showToast('Registro eliminado.', 'success')
-      } catch (err: unknown) {
-        notifyError('No se pudo eliminar: ' + errorMessage(err))
-      }
-    },
-    [storeDeleteRecord, notifyError, showToast]
-  )
-
-  return {
-    tables,
-    currentTable,
-    columns,
-    rows,
-    selectedRowId,
-    loading,
-    fetchTables,
-    createTable,
-    dropTable,
-    setCurrentTable: storeSetCurrentTable,
-    fetchRecords,
-    insertRecord,
-    updateRecord,
-    deleteRecord,
-    selectRow: storeSelectRow,
-    reset: storeReset
-  }
-}
-</file>
-
-<file path="src/hooks/useToast.ts">
-import { useCallback } from 'react'
-import { useToastStore } from '@/stores/toastStore'
-import type { ToastType } from '@/stores/toastStore'
-
-export function useToast() {
-  const { addToast, removeToast } = useToastStore()
-
-  const showToast = useCallback(
-    (message: string, type: ToastType = 'info') => {
-      addToast(message, type)
-    },
-    [addToast]
-  )
-
-  return { showToast, removeToast }
-}
-</file>
-
-<file path="src/services/api.ts">
-export const api = window.api
-</file>
-
-<file path="src/stores/builderStore.ts">
-import { create } from 'zustand'
-import type { ColumnType } from '@/types/table'
-
-export type BuilderStep = 'name' | 'count' | 'cols'
-
-export interface BuilderColumn {
-  name: string
-  type: ColumnType
-  state: 'pending' | 'naming' | 'choosing' | 'done'
-}
-
-interface BuilderState {
-  step: BuilderStep
-  tableName: string
-  colCount: number
-  columns: BuilderColumn[]
-  openDropdownIndex: number | null
-
-  setStep: (step: BuilderStep) => void
-  setTableName: (name: string) => void
-  setColCount: (count: number) => void
-  initColumns: (count: number) => void
-  setColumnName: (index: number, name: string) => void
-  setColumnType: (index: number, type: ColumnType) => void
-  setColumnState: (index: number, state: BuilderColumn['state']) => void
-  setOpenDropdown: (index: number | null) => void
-  reset: () => void
-}
-
-const initialColumns = (): BuilderColumn[] => []
-
-export const useBuilderStore = create<BuilderState>((set) => ({
-  step: 'name',
-  tableName: '',
-  colCount: 0,
-  columns: initialColumns(),
-  openDropdownIndex: null,
-
-  setStep: (step) => set({ step }),
-
-  setTableName: (name) => set({ tableName: name }),
-
-  setColCount: (count) => set({ colCount: count }),
-
-  initColumns: (count) => {
-    set((state) => {
-      const existing = state.columns
-      if (existing.length === count) return state
-
-      const cols: BuilderColumn[] = Array.from({ length: count }, (_, i) => ({
-        name: existing[i]?.name ?? '',
-        type: existing[i]?.type ?? 'INTEGER',
-        state: existing[i]?.state ?? 'pending'
-      }))
-      return { columns: cols }
-    })
-  },
-
-  setColumnName: (index, name) =>
-    set((state) => ({
-      columns: state.columns.map((c, i) => (i === index ? { ...c, name } : c))
-    })),
-
-  setColumnType: (index, type) =>
-    set((state) => ({
-      columns: state.columns.map((c, i) => (i === index ? { ...c, type } : c))
-    })),
-
-  setColumnState: (index, colState) =>
-    set((state) => ({
-      columns: state.columns.map((c, i) => (i === index ? { ...c, state: colState } : c))
-    })),
-
-  setOpenDropdown: (index) => set({ openDropdownIndex: index }),
-
-  reset: () =>
-    set({
-      step: 'name',
-      tableName: '',
-      colCount: 0,
-      columns: [],
-      openDropdownIndex: null
-    })
-}))
-</file>
-
-<file path="src/stores/dbStore.ts">
-import { create } from 'zustand'
-import { api } from '@/services/api'
-import type { DbInfo } from '@/types/database'
-import type { DbResetResult } from '@/types/electron'
-
-interface DbState {
-  databases: DbInfo[]
-  currentDb: string | null
-  loading: boolean
-  error: string | null
-  fetchToken: number
-  fetchDatabases: () => Promise<void>
-  createDatabase: (name: string) => Promise<void>
-  deleteDatabase: (name: string) => Promise<void>
-  resetAll: () => Promise<DbResetResult>
-  setCurrentDb: (name: string | null) => void
-}
-
-export const useDbStore = create<DbState>((set, get) => ({
-  databases: [],
-  currentDb: null,
-  loading: false,
-  error: null,
-  fetchToken: 0,
-
-  fetchDatabases: async () => {
-    const token = get().fetchToken + 1
-    set({ loading: true, error: null, fetchToken: token })
-
-    const dbs = await api.db.list()
-
-    if (get().fetchToken !== token) {
-      return
-    }
-
-    set({ databases: dbs, loading: false })
-  },
-
-  createDatabase: async (name: string) => {
-    await api.db.create(name)
-    await get().fetchDatabases()
-  },
-
-  deleteDatabase: async (name: string) => {
-    await api.db.remove(name)
-
-    if (get().currentDb === name) {
-      set({ currentDb: null })
-    }
-
-    await get().fetchDatabases()
-  },
-
-  resetAll: async () => {
-    const result = await api.db.reset()
-
-    set({
-      databases: [],
-      currentDb: null,
-      loading: false,
-      error: null,
-      fetchToken: get().fetchToken + 1
-    })
-
-    return result
-  },
-
-  setCurrentDb: (name: string | null) => set({ currentDb: name })
-}))
-</file>
-
-<file path="src/stores/tableStore.ts">
-import { create } from 'zustand'
-import { api } from '@/services/api'
-import type { TableInfo, ColumnDef, ColumnMeta } from '@/types/table'
-import type { RowData } from '@/types/record'
-
-interface TableState {
-  tables: TableInfo[]
-  currentTable: string | null
-  columns: ColumnMeta[]
-  rows: RowData[]
-  selectedRowId: number | null
-  loading: boolean
-  fetchToken: number
-  fetchTables: (dbName: string) => Promise<void>
-  createTable: (dbName: string, tableName: string, columns: ColumnDef[]) => Promise<void>
-  dropTable: (dbName: string, tableName: string) => Promise<void>
-  setCurrentTable: (name: string | null) => void
-  fetchRecords: (dbName: string, tableName: string) => Promise<void>
-  insertRecord: (dbName: string, tableName: string, rowData: RowData) => Promise<void>
-  updateRecord: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<void>
-  deleteRecord: (dbName: string, tableName: string, id: number) => Promise<void>
-  selectRow: (id: number | null) => void
-  reset: () => void
-}
-
-export const useTableStore = create<TableState>((set, get) => ({
-  tables: [],
-  currentTable: null,
-  columns: [],
-  rows: [],
-  selectedRowId: null,
-  loading: false,
-  fetchToken: 0,
-
-  fetchTables: async (dbName: string) => {
-    const token = get().fetchToken + 1
-    set({ loading: true, fetchToken: token })
-    try {
-      const tables = await api.table.list(dbName)
-      if (get().fetchToken !== token) return
-      set({ tables, loading: false })
-    } catch (err) {
-      if (get().fetchToken === token) set({ loading: false })
-      throw err
-    }
-  },
-
-  createTable: async (dbName: string, tableName: string, columns: ColumnDef[]) => {
-    await api.table.create(dbName, tableName, columns)
-    await get().fetchTables(dbName)
-  },
-
-  dropTable: async (dbName: string, tableName: string) => {
-    await api.table.drop(dbName, tableName)
-    if (get().currentTable === tableName) {
-      set({ currentTable: null, columns: [], rows: [], selectedRowId: null })
-    }
-    await get().fetchTables(dbName)
-  },
-
-  setCurrentTable: (name: string | null) => set({ currentTable: name, selectedRowId: null }),
-
-  fetchRecords: async (dbName: string, tableName: string) => {
-    const token = get().fetchToken + 1
-    set({ loading: true, fetchToken: token })
-    try {
-      const data = await api.record.select(dbName, tableName)
-      if (get().fetchToken !== token) return
-      set({ columns: data.columns, rows: data.rows, loading: false })
-    } catch (err) {
-      if (get().fetchToken === token) set({ loading: false })
-      throw err
-    }
-  },
-
-  insertRecord: async (dbName: string, tableName: string, rowData: RowData) => {
-    await api.record.insert(dbName, tableName, rowData)
-    await get().fetchRecords(dbName, tableName)
-  },
-
-  updateRecord: async (dbName: string, tableName: string, id: number, rowData: RowData) => {
-    await api.record.update(dbName, tableName, id, rowData)
-    await get().fetchRecords(dbName, tableName)
-  },
-
-  deleteRecord: async (dbName: string, tableName: string, id: number) => {
-    await api.record.remove(dbName, tableName, id)
-    if (get().selectedRowId === id) {
-      set({ selectedRowId: null })
-    }
-    await get().fetchRecords(dbName, tableName)
-  },
-
-  selectRow: (id: number | null) => set({ selectedRowId: id }),
-
-  reset: () =>
-    set({
-      tables: [],
-      currentTable: null,
-      columns: [],
-      rows: [],
-      selectedRowId: null,
-      loading: false,
-      fetchToken: get().fetchToken + 1
-    })
-}))
-</file>
-
-<file path="src/stores/toastStore.ts">
-import { create } from 'zustand'
-
-export type ToastType = 'info' | 'success' | 'error'
-
-interface ToastItem {
-  id: number
-  message: string
-  type: ToastType
-}
-
-interface ToastState {
-  toasts: ToastItem[]
-  nextId: number
-  addToast: (message: string, type?: ToastType) => void
-  removeToast: (id: number) => void
-}
-
-const MAX_TOASTS = 5
-
-export const useToastStore = create<ToastState>((set) => ({
-  toasts: [],
-  nextId: 1,
-
-  addToast: (message, type = 'info') =>
-    set((state) => {
-      const exists = state.toasts.some(
-        (t) => t.message === message && t.type === type
-      )
-
-      if (exists) {
-        return state
-      }
-
-      const id = state.nextId
-      const newToast: ToastItem = { id, message, type }
-
-      const toasts =
-        state.toasts.length >= MAX_TOASTS
-          ? [...state.toasts.slice(1), newToast]
-          : [...state.toasts, newToast]
-
-      return { toasts, nextId: id + 1 }
-    }),
-
-  removeToast: (id) =>
-    set((state) => ({
-      toasts: state.toasts.filter((t) => t.id !== id)
-    }))
-}))
-</file>
-
-<file path="src/stores/uiStore.ts">
-import { create } from 'zustand'
-
-export type AppView = 'home' | 'database'
-export type DbPane = 'table' | 'empty' | 'builder' | 'overview'
-
-interface ModalAction {
-  label: string
-  variant?: 'default' | 'primary' | 'danger' | 'ghost'
-  onClick: () => void
-}
-
-interface ModalState {
-  open: boolean
-  title: string
-  body: string
-  actions: ModalAction[]
-}
-
-interface UiState {
-  currentView: AppView
-  currentPane: DbPane
-  sidebarWidth: number
-  tableMenuOpen: boolean
-  modal: ModalState
-
-  setView: (view: AppView) => void
-  setPane: (pane: DbPane) => void
-  setSidebarWidth: (width: number) => void
-  toggleTableMenu: () => void
-  closeTableMenu: () => void
-  openModal: (title: string, body: string, actions: ModalAction[]) => void
-  closeModal: () => void
-}
-
-const getSavedWidth = (): number => {
-  try {
-    const saved = localStorage.getItem('gestorDbSidebarWidth')
-    if (saved) {
-      const n = parseInt(saved, 10)
-      if (!isNaN(n)) return Math.max(180, Math.min(420, n))
-    }
-  } catch {}
-  return 240
-}
-
-export const useUiStore = create<UiState>((set) => ({
-  currentView: 'home',
-  currentPane: 'empty',
-  sidebarWidth: getSavedWidth(),
-  tableMenuOpen: false,
-  modal: { open: false, title: '', body: '', actions: [] },
-
-  setView: (view) => set({ currentView: view }),
-  setPane: (pane) => set({ currentPane: pane }),
-
-  setSidebarWidth: (width) => {
-    const clamped = Math.max(180, Math.min(420, width))
-    try { localStorage.setItem('gestorDbSidebarWidth', String(clamped)) } catch {}
-    set({ sidebarWidth: clamped })
-  },
-
-  toggleTableMenu: () => set((s) => ({ tableMenuOpen: !s.tableMenuOpen })),
-  closeTableMenu: () => set({ tableMenuOpen: false }),
-
-  openModal: (title, body, actions) =>
-    set({ modal: { open: true, title, body, actions } }),
-  closeModal: () =>
-    set({ modal: { open: false, title: '', body: '', actions: [] } })
-}))
-</file>
-
 <file path="src/styles/components/Button.ts">
 import styled, { css } from 'styled-components'
 
@@ -6814,179 +6894,6 @@ export const darkTheme: AppTheme = {
 }
 </file>
 
-<file path="src/types/database.ts">
-export interface DbInfo {
-  name: string
-  displayName: string
-  size: number
-  mtime: string
-}
-
-export interface DbCreateResult {
-  ok: boolean
-  name: string
-  displayName: string
-}
-
-export interface OkResult {
-  ok: boolean
-}
-</file>
-
-<file path="src/types/electron.d.ts">
-import type { DbInfo, DbCreateResult, OkResult } from '@/types/database'
-import type { TableInfo, ColumnDef } from '@/types/table'
-import type { SelectResult, InsertResult, RowData } from '@/types/record'
-
-export interface DbResetResult {
-  ok: boolean
-  removed: number
-}
-
-export interface ElectronApi {
-  db: {
-    list: () => Promise<DbInfo[]>
-    create: (name: string) => Promise<DbCreateResult>
-    remove: (name: string) => Promise<OkResult>
-    reset: () => Promise<DbResetResult>
-    dir: () => Promise<string>
-  }
-  table: {
-    list: (dbName: string) => Promise<TableInfo[]>
-    create: (dbName: string, tableName: string, columns: ColumnDef[]) => Promise<OkResult>
-    drop: (dbName: string, tableName: string) => Promise<OkResult>
-  }
-  record: {
-    select: (dbName: string, tableName: string) => Promise<SelectResult>
-    insert: (dbName: string, tableName: string, rowData: RowData) => Promise<InsertResult>
-    update: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<OkResult>
-    remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
-  }
-}
-
-declare global {
-  interface Window {
-    api: ElectronApi
-  }
-}
-</file>
-
-<file path="src/types/record.ts">
-import type { ColumnMeta } from './table'
-
-export type RowData = Record<string, string | number | boolean | null>
-
-export interface SelectResult {
-  columns: ColumnMeta[]
-  rows: RowData[]
-}
-
-export interface InsertResult {
-  ok: boolean
-  id: number
-}
-</file>
-
-<file path="src/types/table.ts">
-export type ColumnType = 'INTEGER' | 'REAL' | 'TEXT' | 'BOOLEAN' | 'LIBRE'
-
-export interface ColumnDef {
-  name: string
-  type: ColumnType
-}
-
-export interface ColumnMeta {
-  col_name: string
-  col_type: ColumnType
-}
-
-export interface TableInfo {
-  name: string
-  columns: string[]
-  types: ColumnMeta[]
-  rowCount: number
-}
-</file>
-
-<file path="src/utils/constants.ts">
-import type { ColumnType } from '@/types/table'
-
-export const COLUMN_TYPES: Record<ColumnType, string> = {
-  INTEGER: 'Entero',
-  REAL: 'Flotante',
-  TEXT: 'Cadena',
-  BOOLEAN: 'Booleano',
-  LIBRE: 'Libre'
-}
-
-export const COLUMN_TYPE_KEYS = Object.keys(COLUMN_TYPES) as ColumnType[]
-
-export const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
-
-export const VALID_THEMES = ['dark', 'light'] as const
-</file>
-
-<file path="src/utils/format.ts">
-export function fmtBytes(n: number): string {
-  if (n < 1024) return n + ' B'
-  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB'
-  return (n / 1048576).toFixed(1) + ' MB'
-}
-
-export function fmtDate(d: string | Date): string {
-  try {
-    return new Date(d).toLocaleString()
-  } catch {
-    return ''
-  }
-}
-
-export function formatValue(val: unknown, type: string): string {
-  if (type === 'BOOLEAN') {
-    if (val === 1 || val === true) return 'true'
-    if (val === 0 || val === false) return 'false'
-  }
-  return String(val)
-}
-</file>
-
-<file path="src/utils/validation.ts">
-import type { ColumnType } from '@/types/table'
-
-interface ValidationResult {
-  ok: boolean
-  error?: string
-}
-
-export function clientValidate(value: string, type: ColumnType): ValidationResult {
-  if (type === 'LIBRE') return { ok: true }
-  if (value === '' || value === null || value === undefined) return { ok: true }
-
-  if (type === 'INTEGER') {
-    if (!/^-?\d+$/.test(value.trim())) return { ok: false, error: 'Debe ser un entero.' }
-  } else if (type === 'REAL') {
-    if (!/^-?\d+(\.\d+)?$/.test(value.trim())) return { ok: false, error: 'Debe ser un flotante.' }
-  } else if (type === 'BOOLEAN') {
-    const v = value.trim().toLowerCase()
-    if (!['true', 'false', '1', '0', 'verdadero', 'falso'].includes(v)) {
-      return { ok: false, error: 'Debe ser true o false.' }
-    }
-  }
-  return { ok: true }
-}
-
-export function parseByType(val: string, type: ColumnType): string | number | null {
-  if (val === '') return null
-  if (type === 'INTEGER') return parseInt(val, 10)
-  if (type === 'REAL') return parseFloat(val)
-  if (type === 'BOOLEAN') {
-    const v = val.trim().toLowerCase()
-    return (v === 'true' || v === '1' || v === 'verdadero') ? 1 : 0
-  }
-  return val
-}
-</file>
-
 <file path="src/App.tsx">
 import { useCallback, useState } from 'react'
 import styled, { ThemeProvider } from 'styled-components'
@@ -7067,182 +6974,6 @@ export default function App() {
 }
 </file>
 
-<file path="src/main.tsx">
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import App from './App'
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-)
-</file>
-
-<file path="electron.vite.config.ts">
-import { resolve } from 'path'
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import react from '@vitejs/plugin-react'
-
-export default defineConfig({
-  main: {
-    plugins: [externalizeDepsPlugin()],
-    build: {
-      rollupOptions: {
-        input: {
-          index: resolve('electron/main.ts')
-        },
-        output: {
-          format: 'cjs'
-        }
-      }
-    },
-    resolve: {
-      alias: {
-        '@electron': resolve('electron')
-      }
-    }
-  },
-  preload: {
-    plugins: [externalizeDepsPlugin()],
-    build: {
-      rollupOptions: {
-        input: {
-          index: resolve('electron/preload.ts')
-        },
-        output: {
-          format: 'cjs'
-        }
-      }
-    }
-  },
-  renderer: {
-    root: '.',
-    build: {
-      rollupOptions: {
-        input: resolve('index.html')
-      }
-    },
-    resolve: {
-      alias: {
-        '@': resolve('src')
-      }
-    },
-    plugins: [react()]
-  }
-})
-</file>
-
-<file path="index.html">
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gestor DB</title>
-</head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
-</html>
-</file>
-
-<file path="tsconfig.json">
-{
-  "files": [],
-  "references": [
-    { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.web.json" }
-  ]
-}
-</file>
-
-<file path="tsconfig.node.json">
-{
-  "compilerOptions": {
-    "composite": true,
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "outDir": "./out",
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "types": ["electron-vite/node"]
-  },
-  "include": [
-    "electron/**/*",
-    "electron.vite.config.*",
-    "vite.config.*"
-  ]
-}
-</file>
-
-<file path="tsconfig.web.json">
-{
-  "compilerOptions": {
-    "composite": true,
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "outDir": "./out",
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
-    "noFallthroughCasesInSwitch": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["src/*"]
-    },
-    "types": ["electron-vite/client"]
-  },
-  "include": [
-    "src/**/*"
-  ]
-}
-</file>
-
-<file path="package.json">
-{
-  "name": "gestor-db",
-  "version": "2.0.0",
-  "description": "Administrador de bases de datos SQLite locales para negocios",
-  "main": "./out/main/index.js",
-  "author": "",
-  "license": "MIT",
-  "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
-    "preview": "electron-vite preview",
-    "typecheck": "tsc --noEmit",
-    "lint": "echo 'no lint configured yet'"
-  },
-  "dependencies": {
-    "lucide-react": "^1.27.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "sqlite3": "^5.1.7",
-    "styled-components": "^6.1.13",
-    "zustand": "^4.5.5"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^30.5.1",
-    "electron-vite": "^2.3.0",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
-  }
-}
-</file>
-
 <file path=".gitignore">
 # Dependencias
 node_modules/
@@ -7282,6 +7013,41 @@ coverage/
 # OS
 .DS_Store
 Thumbs.db
+</file>
+
+<file path="package.json">
+{
+  "name": "gestor-db",
+  "version": "2.0.0",
+  "description": "Administrador de bases de datos SQLite locales para negocios",
+  "main": "./out/main/index.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "echo 'no lint configured yet'"
+  },
+  "dependencies": {
+    "lucide-react": "^1.27.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sqlite3": "^5.1.7",
+    "styled-components": "^6.1.13",
+    "zustand": "^4.5.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^30.5.1",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}
 </file>
 
 </files>

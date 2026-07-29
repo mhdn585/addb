@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react'
 import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
 
 const MIN_COLUMNS = 1
-const MAX_COLUMNS = 50
+const MAX_COLUMNS = 200
 
 function clampCount(n: number): number {
   return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
@@ -116,11 +116,6 @@ const CountInput = styled.input`
   &:focus {
     outline: none;
   }
-
-  &::placeholder {
-    color: ${({ theme }) => theme.textDim};
-    opacity: 0.5;
-  }
 `
 
 const Hint = styled.p`
@@ -185,10 +180,14 @@ export function StepCount({
   }, [])
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 2)
-    setDraft(raw)
-    if (raw === '') return
-    onChange(clampCount(parseInt(raw, 10)))
+    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+    if (raw === '') {
+      setDraft('')
+      return
+    }
+    const clamped = clampCount(parseInt(raw, 10))
+    setDraft(String(clamped))
+    onChange(clamped)
   }
 
   const handleBlur = () => {
@@ -242,7 +241,6 @@ export function StepCount({
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             onBlur={handleBlur}
-            placeholder={String(value)}
             aria-label="Numero de columnas"
             autoFocus
           />
