@@ -1,41 +1,42 @@
 import styled from 'styled-components'
 
-export const Card = styled.div`
+export const Card = styled.article`
   background: ${({ theme }) => theme.bgElev};
   border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 6px;
-  padding: 14px 16px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, transform 0.15s, box-shadow 0.15s;
+  border-radius: 10px;
+  padding: 18px;
+  transition: all 0.2s ease;
+  box-shadow: ${({ theme }) =>
+    theme.bg === '#ffffff' ? '0 1px 3px rgba(0,0,0,0.06)' : '0 1px 3px rgba(0,0,0,0.2)'};
 
   &:hover {
-    border-color: ${({ theme }) => theme.accent};
-    background: ${({ theme }) => theme.bgElev2};
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    box-shadow: ${({ theme }) =>
+      theme.bg === '#ffffff'
+        ? '0 4px 12px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.06)'
+        : '0 4px 12px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.2)'};
   }
 `
 
-export const CardTitle = styled.div`
-  font-family: ${({ theme }) => theme.mono};
+export const CardTitle = styled.h3`
+  margin: 0;
+  font-size: 14px;
   font-weight: 600;
-  margin-bottom: 6px;
-  word-break: break-all;
+  color: ${({ theme }) => theme.text};
 `
 
-export const CardMeta = styled.div`
+export const CardMeta = styled.span`
+  font-size: 11.5px;
   color: ${({ theme }) => theme.textDim};
-  font-size: 11px;
 `
 
 export const CardActions = styled.div`
-  margin-top: 10px;
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
 `
 
 export const CardGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
 `

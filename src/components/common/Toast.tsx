@@ -1,55 +1,102 @@
-import { useEffect } from 'react'
 import styled, { keyframes } from 'styled-components'
+import { X, CheckCircle, AlertTriangle, Info } from 'lucide-react'
 import { useToastStore } from '@/stores/toastStore'
-import type { ToastType } from '@/stores/toastStore'
 
-const toastIn = keyframes`
-  from { opacity: 0; transform: translate(-50%, 8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+const slideIn = keyframes`
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
 `
 
-const ToastEl = styled.div<{ $type: ToastType }>`
+const Container = styled.div`
   position: fixed;
-  bottom: 36px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: ${({ theme }) => theme.bgElev2};
-  border: 1px solid ${({ theme, $type }) => {
-    if ($type === 'error') return theme.danger
-    if ($type === 'success') return theme.ok
-    return theme.accent
-  }};
-  color: ${({ theme, $type }) => {
-    if ($type === 'error') return theme.dangerHover
-    if ($type === 'success') return theme.ok
-    return theme.text
-  }};
-  padding: 10px 18px;
-  border-radius: 6px;
+  top: 56px;
+  right: 18px;
   z-index: 200;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
-  animation: ${toastIn} 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
 `
 
-function ToastItem({ id, message, type }: { id: number; message: string; type: ToastType }) {
-  const removeToast = useToastStore((s) => s.removeToast)
+const ToastEl = styled.div<{ $type: 'success' | 'error' | 'info' }>`
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
+  animation: ${slideIn} 0.25s ease;
+  pointer-events: auto;
+  max-width: 380px;
+  min-width: 280px;
 
-  useEffect(() => {
-    const timer = setTimeout(() => removeToast(id), 3200)
-    return () => clearTimeout(timer)
-  }, [id, removeToast])
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: ${({ $type, theme }) =>
+      $type === 'success' ? theme.ok :
+      $type === 'error' ? theme.danger :
+      theme.accent};
+  }
+`
 
-  return <ToastEl $type={type} role="status">{message}</ToastEl>
+const ToastMsg = styled.span`
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: ${({ theme }) => theme.text};
+`
+
+const ToastClose = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: ${({ theme }) => theme.textDim};
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.12s ease;
+
+  svg { width: 14px; height: 14px; }
+
+  &:hover {
+    background: ${({ theme }) => theme.bgHover};
+    color: ${({ theme }) => theme.text};
+  }
+`
+
+const iconMap = {
+  success: CheckCircle,
+  error: AlertTriangle,
+  info: Info
 }
 
 export function ToastContainer() {
   const toasts = useToastStore((s) => s.toasts)
+  const removeToast = useToastStore((s) => s.removeToast)
 
   return (
-    <>
-      {toasts.map((t) => (
-        <ToastItem key={t.id} id={t.id} message={t.message} type={t.type} />
-      ))}
-    </>
+    <Container aria-live="polite">
+      {toasts.map((t) => {
+        const Icon = iconMap[t.type]
+        return (
+          <ToastEl key={t.id} $type={t.type}>
+            <Icon />
+            <ToastMsg>{t.message}</ToastMsg>
+            <ToastClose onClick={() => removeToast(t.id)} aria-label="Cerrar">
+              <X />
+            </ToastClose>
+          </ToastEl>
+        )
+      })}
+    </Container>
   )
 }

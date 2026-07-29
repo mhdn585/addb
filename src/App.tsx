@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import styled, { ThemeProvider } from 'styled-components'
-import { darkTheme } from '@/styles/theme'
+import { lightTheme, darkTheme } from '@/styles/theme'
 import GlobalStyles from '@/styles/GlobalStyles'
 import { Topbar } from '@/components/layout/Topbar'
 import { StatusBar } from '@/components/layout/StatusBar'
@@ -14,14 +14,15 @@ import { useTableStore } from '@/stores/tableStore'
 import { useKeyboard } from '@/hooks/useKeyboard'
 
 const Main = styled.main`
-flex: 1;
-display: flex;
-flex-direction: column;
-overflow: hidden;
-min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
 `
 
 export default function App() {
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light')
   const currentView = useUiStore((s) => s.currentView)
   const setView = useUiStore((s) => s.setView)
   const setPane = useUiStore((s) => s.setPane)
@@ -40,6 +41,10 @@ export default function App() {
     setPane('builder')
   }, [setPane])
 
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'))
+  }, [])
+
   const breadcrumbParts = (() => {
     const parts: string[] = ['Inicio']
     if (currentView === 'database' && currentDb) {
@@ -50,13 +55,15 @@ export default function App() {
   })()
 
   return (
-    <ThemeProvider theme={darkTheme}>
+    <ThemeProvider theme={themeMode === 'light' ? lightTheme : darkTheme}>
       <GlobalStyles />
       <Topbar
         breadcrumbParts={breadcrumbParts}
         onHome={handleHome}
         onNewTable={handleNewTable}
         showNewTable={currentView === 'database'}
+        themeMode={themeMode}
+        onToggleTheme={handleToggleTheme}
       />
       <Main>
         {currentView === 'home' && <HomeView />}

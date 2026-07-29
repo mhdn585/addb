@@ -2,23 +2,31 @@ import { createGlobalStyle } from 'styled-components'
 
 const GlobalStyles = createGlobalStyle`
   :root {
-    color-scheme: dark;
+    color-scheme: ${({ theme }) => (theme.bg === '#ffffff' ? 'light' : 'dark')};
   }
 
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     box-sizing: border-box;
   }
 
-  html, body {
+  html,
+  body {
     margin: 0;
     padding: 0;
     height: 100%;
     background: ${({ theme }) => theme.bg};
     color: ${({ theme }) => theme.text};
     font-family: ${({ theme }) => theme.sans};
-    font-size: 13px;
-    line-height: 1.45;
-    user-select: none;
+    font-size: 13.5px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
 
   #root {
@@ -31,30 +39,61 @@ const GlobalStyles = createGlobalStyle`
   button {
     font-family: inherit;
     font-size: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    font-size: inherit;
   }
 
   ::selection {
-    background: rgba(78, 161, 243, 0.3);
+    background: ${({ theme }) => theme.accentDim};
+    color: inherit;
   }
 
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   ::-webkit-scrollbar-thumb {
-    background: rgba(121, 121, 121, 0.35);
-    border-radius: 5px;
+    background: color-mix(in srgb, ${({ theme }) => theme.textDim} 28%, transparent);
+    border-radius: 4px;
     border: 2px solid transparent;
     background-clip: content-box;
+    transition: background-color 0.15s ease;
   }
+
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(160, 160, 160, 0.55);
-    background-clip: content-box;
+    background: color-mix(in srgb, ${({ theme }) => theme.accent} 55%, transparent);
   }
-  ::-webkit-scrollbar-corner { background: transparent; }
+
+  ::-webkit-scrollbar-thumb:active {
+    background: color-mix(in srgb, ${({ theme }) => theme.accent} 75%, transparent);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       transition-duration: 0.01ms !important;
       animation-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 `

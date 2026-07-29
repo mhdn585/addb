@@ -1,66 +1,100 @@
 import styled from 'styled-components'
+import { Database, Table2, HardDrive } from 'lucide-react'
 import { useDbStore } from '@/stores/dbStore'
 import { useTableStore } from '@/stores/tableStore'
+import { fmtBytes } from '@/utils/format'
 
-const StatusBarEl = styled.footer`
+const Bar = styled.footer`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 24px;
-  padding: 0 10px;
+  padding: 0 16px;
+  height: 28px;
   background: ${({ theme }) => theme.bgElev};
   border-top: 1px solid ${({ theme }) => theme.border};
+  flex-shrink: 0;
   font-size: 11px;
   color: ${({ theme }) => theme.textDim};
-  flex-shrink: 0;
 `
 
-const StatusGroup = styled.div`
+const BarSection = styled.div`
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
+  gap: 14px;
 `
 
-const StatusItem = styled.span<{ $active?: boolean }>`
-  padding: 0 7px;
+const BarItem = styled.span`
+  display: flex;
+  align-items: center;
+  gap: 5px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-family: ${({ theme }) => theme.mono};
-  color: ${({ theme, $active }) => ($active ? theme.accent : theme.textDim)};
+
+  svg {
+    width: 13px;
+    height: 13px;
+    color: ${({ theme }) => theme.accent};
+  }
 `
 
-const Engine = styled(StatusItem)`
-  color: ${({ theme }) => theme.ok};
+const Separator = styled.span`
+  width: 1px;
+  height: 14px;
+  background: ${({ theme }) => theme.borderSoft};
+`
+
+const EngineBadge = styled.span`
+  font-size: 10px;
   font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: ${({ theme }) => theme.bgHover};
+  color: ${({ theme }) => theme.accent};
 `
 
 export function StatusBar() {
   const currentDb = useDbStore((s) => s.currentDb)
   const currentTable = useTableStore((s) => s.currentTable)
   const rows = useTableStore((s) => s.rows)
-  const selectedRowId = useTableStore((s) => s.selectedRowId)
-
-  const totalRows = rows.length
-  let rowsText = ''
-  if (currentTable) {
-    rowsText = totalRows + ' filas'
-    if (selectedRowId != null) rowsText += ' \u00B7 registro #' + selectedRowId
-  }
+  const databases = useDbStore((s) => s.databases)
+  const activeDb = databases.find((d) => d.name === currentDb)
 
   return (
-    <StatusBarEl>
-      <StatusGroup>
-        <StatusItem $active={!!currentDb}>
-          {currentDb || 'Sin base de datos abierta'}
-        </StatusItem>
-        <StatusItem>{currentTable || ''}</StatusItem>
-      </StatusGroup>
-      <StatusGroup>
-        <StatusItem>{rowsText}</StatusItem>
-        <Engine>SQLite</Engine>
-      </StatusGroup>
-    </StatusBarEl>
+    <Bar>
+      <BarSection>
+        {currentDb && (
+          <BarItem>
+            <Database size={13} />
+            {currentDb}
+          </BarItem>
+        )}
+        {currentTable && (
+          <>
+            <Separator />
+            <BarItem>
+              <Table2 size={13} />
+              {currentTable}
+            </BarItem>
+          </>
+        )}
+        {currentTable && rows.length > 0 && (
+          <>
+            <Separator />
+            <BarItem>
+              {rows.length} registro{rows.length !== 1 ? 's' : ''}
+            </BarItem>
+          </>
+        )}
+      </BarSection>
+      <BarSection>
+        {activeDb && (
+          <BarItem>
+            <HardDrive size={13} />
+            {fmtBytes(activeDb.size)}
+          </BarItem>
+        )}
+        <Separator />
+        <EngineBadge>SQLite</EngineBadge>
+      </BarSection>
+    </Bar>
   )
 }

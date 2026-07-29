@@ -1,181 +1,194 @@
-import { useCallback, useRef, useEffect, useState } from 'react'
+import { useEffect, useCallback, useState } from 'react'
 import styled from 'styled-components'
-import {
-  BuilderScroll, Builder, StepIndicator, BuilderField, FormActions, BuilderKeys, Kbd, VisuallyHidden
-} from './BuilderStyles'
+import { ArrowLeft, ArrowRight, Check, AlertTriangle, Loader2 } from 'lucide-react'
+import { useBuilderStore } from '@/stores/builderStore'
+import { useTable } from '@/hooks/useTable'
+import { Button } from '@/styles/components/Button'
+import { StepIndicatorRow, BuilderWrap, BuilderActions } from './BuilderStyles'
 import { StepName } from './StepName'
 import { StepCount } from './StepCount'
 import { StepColumns } from './StepColumns'
-import { useBuilderStore } from '@/stores/builderStore'
-import { useTable } from '@/hooks/useTable'
-import { useToast } from '@/hooks/useToast'
-import { useUiStore } from '@/stores/uiStore'
-import { useTableStore } from '@/stores/tableStore'
-import { Button } from '@/styles/components/Button'
-import type { ColumnDef } from '@/types/table'
+import { IDENT_RE } from '@/utils/constants'
 
-const PaneEl = styled.div`
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
+const ActionsBar = styled(BuilderActions)`
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-top: 20px;
+  padding: 16px 4px 8px;
+  background: linear-gradient(
+    to top,
+    ${({ theme }) => theme.bg} 55%,
+    ${({ theme }) => theme.bg}00 100%
+  );
 `
 
-const PaneHead = styled.div`
+const ActionsRight = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 20px;
-  background: ${({ theme }) => theme.bgElev};
-  border-bottom: 1px solid ${({ theme }) => theme.border};
-  flex-shrink: 0;
+  gap: 12px;
 `
 
-const TitleGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+const IssueMsg = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
 
-  h2 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    font-family: ${({ theme }) => theme.mono};
+  svg {
+    width: 14px;
+    height: 14px;
+    color: ${({ theme }) => theme.warn};
+    flex-shrink: 0;
   }
 `
 
-const PaneMeta = styled.span`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 11px;
-  color: ${({ theme }) => theme.textDim};
+const Spinner = styled(Loader2)`
+  animation: builderSpin 0.8s linear infinite;
+
+  @keyframes builderSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
 `
 
-const BUILDER_STEPS = ['name', 'count', 'cols']
-const STEP_LABELS: Record<string, string> = {
-  name: 'Nombre de la tabla',
-  count: 'Cantidad de columnas',
-  cols: 'Esquema de columnas'
+function stepToNum(step: 'name' | 'count' | 'cols'): number {
+  if (step === 'name') return 1
+  if (step === 'count') return 2
+  return 3
 }
 
-export function TableBuilder({ dbName }: { dbName: string }) {
-  const { step, setStep, columns: builderCols, tableName, colCount, initColumns, reset } =
-    useBuilderStore()
-  const { createTable } = useTable()
-  const { showToast } = useToast()
-  const setPane = useUiStore((s) => s.setPane)
-  const setCurrentTable = useTableStore((s) => s.setCurrentTable)
-  const [submitted, setSubmitted] = useState(false)
+function numToStep(n: number): 'name' | 'count' | 'cols' {
+  if (n <= 1) return 'name'
+  if (n === 2) return 'count'
+  return 'cols'
+}
 
-  const stepIdx = BUILDER_STEPS.indexOf(step)
-  const fieldRefs = useRef<(HTMLElement | null)[]>([])
+export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () => void }) {
+  const {
+    step,
+    tableName,
+    colCount,
+    columns,
+    setStep,
+    setTableName,
+    setColCount,
+    setColumnName,
+    setColumnType,
+    openDropdownIndex,
+    setOpenDropdown
+  } = useBuilderStore()
+  const [submitting, setSubmitting] = useState(false)
+  const { createTable } = useTable()
 
   useEffect(() => {
-    const el = fieldRefs.current[stepIdx]
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }, [step, stepIdx])
+    useBuilderStore.getState().reset()
+  }, [])
 
-  const handleCreate = useCallback(async () => {
-    if (!tableName || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(tableName)) {
-      showToast('Nombre de tabla invalido.', 'error')
-      setStep('name')
-      return
+  useEffect(() => {
+    if (columns.length !== colCount) {
+      useBuilderStore.getState().initColumns(colCount)
     }
-    if (builderCols.length === 0) {
-      showToast('Debe definir al menos una columna.', 'error')
-      return
-    }
+  }, [colCount, columns.length])
 
-    const incomplete = builderCols.find((c) => c.state !== 'done')
-    if (incomplete) {
-      showToast('Complete todas las columnas antes de crear la tabla.', 'error')
-      return
-    }
+  const trimmedName = tableName.trim()
+  const validName = trimmedName.length > 0 && IDENT_RE.test(trimmedName)
 
-    const columns: ColumnDef[] = builderCols.map((c) => ({
-      name: c.name,
+  const trimmedColNames = columns.map((c) => c.name.trim())
+  const namedColumns = trimmedColNames.filter((n) => n.length > 0)
+  const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
+  const hasDuplicates = namedColumns.length !== uniqueNames.size
+  const validColumns =
+    columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
+
+  let colsIssue: string | null = null
+  if (columns.length === 0) {
+    colsIssue = 'Define al menos una columna.'
+  } else if (trimmedColNames.some((n) => n.length === 0)) {
+    colsIssue = 'Hay columnas sin nombre.'
+  } else if (trimmedColNames.some((n) => !IDENT_RE.test(n))) {
+    colsIssue = 'Hay nombres de columna invalidos.'
+  } else if (hasDuplicates) {
+    colsIssue = 'Hay nombres de columna duplicados.'
+  }
+
+  const stepNum = stepToNum(step)
+
+  const handleNext = useCallback(() => {
+    if (step === 'name' && validName) setStep('count')
+    else if (step === 'count') setStep('cols')
+  }, [step, validName, setStep])
+
+  const handleBack = useCallback(() => {
+    if (stepNum > 1) setStep(numToStep(stepNum - 1))
+  }, [stepNum, setStep])
+
+  const handleFinish = useCallback(async () => {
+    if (!validName || !validColumns || submitting) return
+    setSubmitting(true)
+    const cols = columns.map((c) => ({
+      name: c.name.trim(),
       type: c.type
     }))
-
-    setSubmitted(true)
     try {
-      await createTable(dbName, tableName, columns)
-      reset()
-      setCurrentTable(tableName)
-      setPane('table')
+      await createTable(dbName, trimmedName, cols)
+      onDone()
     } catch {
-      setSubmitted(false)
+      setSubmitting(false)
     }
-  }, [tableName, builderCols, createTable, dbName, reset, setCurrentTable, setPane, showToast, setStep])
-
-  const handleCancel = () => {
-    reset()
-    if (useTableStore.getState().currentTable) {
-      setPane('table')
-    } else {
-      setPane('empty')
-    }
-  }
-
-  const onNameNext = () => {
-    initColumns(colCount)
-  }
-
-  const onCountNext = () => {
-    initColumns(colCount)
-  }
+  }, [validName, validColumns, submitting, columns, dbName, trimmedName, createTable, onDone])
 
   return (
-    <PaneEl>
-      <PaneHead>
-        <TitleGroup>
-          <h2>Crear tabla</h2>
-          <PaneMeta>
-            Paso {stepIdx + 1} de 3 &middot; {STEP_LABELS[step]}
-          </PaneMeta>
-        </TitleGroup>
-        <Button $variant="ghost" onClick={handleCancel}>
-          Cancelar
+    <BuilderWrap>
+      <StepIndicatorRow step={stepNum} />
+      {step === 'name' && (
+        <StepName value={tableName} onChange={setTableName} onNext={handleNext} />
+      )}
+      {step === 'count' && <StepCount value={colCount} onChange={setColCount} />}
+      {step === 'cols' && (
+        <StepColumns
+          columns={columns}
+          openDropdownIndex={openDropdownIndex}
+          onNameChange={(i, name) => setColumnName(i, name)}
+          onTypeChange={(i, type) => setColumnType(i, type)}
+          onToggleDropdown={setOpenDropdown}
+          onFinish={handleFinish}
+        />
+      )}
+      <ActionsBar>
+        <Button $variant="ghost" onClick={handleBack} disabled={step === 'name' || submitting}>
+          <ArrowLeft size={14} />
+          Atras
         </Button>
-      </PaneHead>
-
-      <BuilderScroll>
-        <Builder>
-          <StepIndicator step={step} steps={BUILDER_STEPS} />
-
-          <BuilderField ref={(el) => { fieldRefs.current[0] = el }} $active={step === 'name'} $locked={step !== 'name'} $done={BUILDER_STEPS.indexOf(step) > 0}>
-            <StepName onNext={onNameNext} />
-          </BuilderField>
-
-          <BuilderField ref={(el) => { fieldRefs.current[1] = el }} $active={step === 'count'} $locked={BUILDER_STEPS.indexOf(step) < 1} $done={BUILDER_STEPS.indexOf(step) > 1}>
-            <StepCount onNext={onCountNext} />
-          </BuilderField>
-
-          <BuilderField ref={(el) => { fieldRefs.current[2] = el }} $active={step === 'cols'} $locked={BUILDER_STEPS.indexOf(step) < 2}>
-            <StepColumns onSubmit={handleCreate} />
-          </BuilderField>
-
-          <FormActions>
-            <Button $variant="primary" onClick={handleCreate} disabled={submitted}>
-              Crear tabla
+        <ActionsRight>
+          {step === 'cols' && colsIssue && (
+            <IssueMsg>
+              <AlertTriangle />
+              {colsIssue}
+            </IssueMsg>
+          )}
+          {step !== 'cols' ? (
+            <Button
+              $variant="primary"
+              onClick={handleNext}
+              disabled={(step === 'name' && !validName) || submitting}
+            >
+              Siguiente
+              <ArrowRight size={14} />
             </Button>
-          </FormActions>
-
-          <BuilderKeys aria-hidden="true">
-            <span><Kbd>Enter</Kbd> avanzar</span>
-            <span><Kbd>&uarr;</Kbd> <Kbd>&darr;</Kbd> elegir tipo</span>
-            <span><Kbd>Esc</Kbd> cerrar lista</span>
-          </BuilderKeys>
-
-          <VisuallyHidden aria-live="polite">
-            Paso {stepIdx + 1} de 3: {STEP_LABELS[step]}
-          </VisuallyHidden>
-        </Builder>
-      </BuilderScroll>
-    </PaneEl>
+          ) : (
+            <Button $variant="primary" onClick={handleFinish} disabled={!validColumns || submitting}>
+              {submitting ? <Spinner size={15} /> : <Check size={15} />}
+              {submitting ? 'Creando...' : 'Crear tabla'}
+            </Button>
+          )}
+        </ActionsRight>
+      </ActionsBar>
+    </BuilderWrap>
   )
 }

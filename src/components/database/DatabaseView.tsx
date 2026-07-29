@@ -1,15 +1,12 @@
-import { useEffect, useCallback, useState } from 'react'
 import styled from 'styled-components'
+import { useUiStore } from '@/stores/uiStore'
+import { useDbStore } from '@/stores/dbStore'
 import { Sidebar } from '@/components/layout/Sidebar'
-import { ResizeHandle } from '@/components/layout/ResizeHandle'
+import { DatabaseOverview } from '@/components/database/DatabaseOverview'
 import { TableViewer } from '@/components/table/TableViewer'
 import { EmptyState } from '@/components/table/EmptyState'
 import { TableBuilder } from '@/components/builder/TableBuilder'
-import { DatabaseOverview } from '@/components/database/DatabaseOverview'
 import { useResize } from '@/hooks/useResize'
-import { useDbStore } from '@/stores/dbStore'
-import { useTableStore } from '@/stores/tableStore'
-import { useUiStore } from '@/stores/uiStore'
 
 const Layout = styled.div`
   display: flex;
@@ -18,104 +15,64 @@ const Layout = styled.div`
   min-width: 0;
 `
 
-const MainArea = styled.div`
+const ResizeHandle = styled.div`
+  width: 4px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  background: transparent;
   position: relative;
-  z-index: 1;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+  z-index: 5;
+  margin-left: -2px;
+  transition: background 0.12s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: ${({ theme }) => theme.borderSoft};
+    border-radius: 1px;
+    transition: background 0.12s ease;
+  }
+
+  &:hover::after,
+  &:active::after {
+    background: ${({ theme }) => theme.accent};
+  }
 `
 
-const Pane = styled.div`
+const MainArea = styled.div`
+  flex: 1;
   display: flex;
   flex-direction: column;
-  flex: 1;
   min-height: 0;
   min-width: 0;
+  background: ${({ theme }) => theme.bg};
 `
 
 export function DatabaseView() {
   const currentDb = useDbStore((s) => s.currentDb)
-  const tables = useTableStore((s) => s.tables)
-  const currentTable = useTableStore((s) => s.currentTable)
-  const setCurrentTable = useTableStore((s) => s.setCurrentTable)
-  const fetchTables = useTableStore((s) => s.fetchTables)
-  const dropTable = useTableStore((s) => s.dropTable)
   const currentPane = useUiStore((s) => s.currentPane)
   const setPane = useUiStore((s) => s.setPane)
+
   const { onMouseDown } = useResize()
-  const [ready, setReady] = useState(false)
 
-  useEffect(() => {
-    setReady(false)
-    if (currentDb) {
-      fetchTables(currentDb).then(() => setReady(true))
-    } else {
-      setReady(true)
-    }
-  }, [currentDb, fetchTables])
-
-  useEffect(() => {
-    if (!ready) return
-    if (currentTable) {
-      setPane('table')
-    } else if (tables.length > 0) {
-      setPane('overview')
-    } else {
-      setPane('empty')
-    }
-  }, [ready, currentTable, tables, setPane])
-
-  const handleNewTable = useCallback(() => setPane('builder'), [setPane])
-
-  const handleOpenTable = useCallback(
-    (name: string) => setCurrentTable(name),
-    [setCurrentTable]
-  )
-
-  const handleDropTable = useCallback(
-    async (name: string) => {
-      if (!currentDb) return
-      await dropTable(currentDb, name)
-    },
-    [currentDb, dropTable]
-  )
-
-  const isBuilder = currentPane === 'builder'
-  const showAsBuilder = ready && isBuilder
-  const showAsOverview = ready && !isBuilder && !currentTable && tables.length > 0
-  const showAsTable = ready && !isBuilder && !!currentTable
-  const showAsEmpty = ready && !isBuilder && !currentTable && tables.length === 0
+  if (!currentDb) return null
 
   return (
     <Layout>
-      <Sidebar dbName={currentDb} onNewTable={handleNewTable} />
+      <Sidebar dbName={currentDb} onNewTable={() => setPane('builder')} />
       <ResizeHandle onMouseDown={onMouseDown} />
       <MainArea>
-        {showAsBuilder && (
-          <Pane>
-            <TableBuilder dbName={currentDb} />
-          </Pane>
+        {currentPane === 'overview' && (
+          <DatabaseOverview dbName={currentDb} onNewTable={() => setPane('builder')} />
         )}
-        {showAsOverview && (
-          <Pane>
-            <DatabaseOverview
-              dbName={currentDb}
-              tables={tables}
-              onOpenTable={handleOpenTable}
-              onDeleteTable={handleDropTable}
-              onCreateTable={handleNewTable}
-            />
-          </Pane>
-        )}
-        {showAsTable && <TableViewer dbName={currentDb} />}
-        {showAsEmpty && (
-          <Pane>
-            <EmptyState onCreateFirstTable={handleNewTable} />
-          </Pane>
+        {currentPane === 'empty' && <EmptyState onNewTable={() => setPane('builder')} />}
+        {currentPane === 'table' && <TableViewer dbName={currentDb} />}
+        {currentPane === 'builder' && (
+          <TableBuilder dbName={currentDb} onDone={() => setPane('table')} />
         )}
       </MainArea>
     </Layout>

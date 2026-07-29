@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import styled, { keyframes } from 'styled-components'
+import { Plus, MoreVertical, Edit3, Trash2, CornerDownLeft, X } from 'lucide-react'
 import { useTableStore } from '@/stores/tableStore'
 import { useTable } from '@/hooks/useTable'
 import { useModal } from '@/hooks/useModal'
@@ -7,6 +8,7 @@ import { useKeyboard } from '@/hooks/useKeyboard'
 import { useUiStore } from '@/stores/uiStore'
 import { useToastStore } from '@/stores/toastStore'
 import { Button } from '@/styles/components/Button'
+import { Badge } from '@/styles/components/Misc'
 import { ModalDialog } from '@/components/common/Modal'
 import { RecordForm } from '@/components/common/RecordForm'
 import { COLUMN_TYPES } from '@/utils/constants'
@@ -36,8 +38,8 @@ const PaneHead = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 20px;
-  background: ${({ theme }) => theme.bgElev};
+  padding: 14px 22px;
+  background: ${({ theme }) => theme.bg};
   border-bottom: 1px solid ${({ theme }) => theme.border};
   flex-shrink: 0;
 `
@@ -50,9 +52,8 @@ const TitleGroup = styled.div`
 
   h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
-    font-family: ${({ theme }) => theme.mono};
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -60,8 +61,7 @@ const TitleGroup = styled.div`
 `
 
 const PaneMeta = styled.span`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 11px;
+  font-size: 11.5px;
   color: ${({ theme }) => theme.textDim};
   white-space: nowrap;
   overflow: hidden;
@@ -70,7 +70,7 @@ const PaneMeta = styled.span`
 
 const PaneActions = styled.div`
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 `
 
@@ -81,24 +81,22 @@ const MenuWrap = styled.div`
 const MenuTrigger = styled.button<{ $open: boolean }>`
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  background: ${({ theme, $open }) => ($open ? theme.bgHover : theme.bgElev2)};
-  color: ${({ theme }) => theme.text};
-  border: 1px solid ${({ theme, $open }) => ($open ? theme.accent : theme.border)};
-  border-radius: 4px;
-  padding: 6px 12px;
+  justify-content: center;
+  background: ${({ $open, theme }) => ($open ? theme.bgHover : 'transparent')};
+  color: ${({ theme }) => theme.textDim};
+  border: 1px solid ${({ $open, theme }) => ($open ? theme.accent : theme.border)};
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
   cursor: pointer;
-  font-weight: 500;
-  transition: background 0.15s, border-color 0.15s;
+  transition: all 0.15s ease;
 
-  svg {
-    flex-shrink: 0;
-    transition: transform 0.18s ease;
-    transform: ${({ $open }) => ($open ? 'rotate(180deg)' : 'none')};
-  }
+  svg { width: 18px; height: 18px; }
 
   &:hover {
+    background: ${({ theme }) => theme.bgHover};
     border-color: ${({ theme }) => theme.accent};
+    color: ${({ theme }) => theme.text};
   }
 `
 
@@ -106,15 +104,15 @@ const MenuDropdown = styled.div<{ $open: boolean }>`
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  min-width: 230px;
-  padding: 5px;
-  background: ${({ theme }) => theme.bgElev2};
+  min-width: 220px;
+  padding: 6px;
+  background: ${({ theme }) => theme.bg};
   border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   z-index: 60;
   opacity: ${({ $open }) => ($open ? 1 : 0)};
-  transform: ${({ $open }) => ($open ? 'none' : 'translateY(-4px) scale(0.98)')};
+  transform: ${({ $open }) => ($open ? 'none' : 'translateY(-4px) scale(0.97)')};
   transform-origin: top right;
   pointer-events: ${({ $open }) => ($open ? 'auto' : 'none')};
   transition: opacity 0.14s ease, transform 0.14s ease;
@@ -123,42 +121,39 @@ const MenuDropdown = styled.div<{ $open: boolean }>`
 const MenuItem = styled.button<{ $danger?: boolean }>`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 10px;
   background: none;
   border: none;
-  border-radius: 4px;
+  border-radius: 5px;
   color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.text)};
   text-align: left;
   cursor: pointer;
-  transition: background 0.1s ease, color 0.1s ease;
+  font-size: 12.5px;
+  transition: background 0.1s ease;
+
+  svg { width: 15px; height: 15px; flex-shrink: 0; }
 
   &:hover {
     background: ${({ $danger, theme }) => ($danger ? theme.dangerDim : theme.bgHover)};
-    color: ${({ $danger, theme }) => ($danger ? theme.dangerHover : theme.text)};
   }
 
   &:focus-visible {
-    outline: 1px solid ${({ theme }) => theme.accent};
-    outline-offset: -1px;
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
   }
 
   &:disabled {
-    opacity: 0.45;
+    opacity: 0.4;
     cursor: not-allowed;
-  }
-
-  &:disabled:hover {
-    background: none;
-    color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.text)};
+    &:hover { background: none; }
   }
 `
 
 const MenuSep = styled.div`
   height: 1px;
-  margin: 5px 4px;
+  margin: 6px 4px;
   background: ${({ theme }) => theme.borderSoft};
 `
 
@@ -166,10 +161,10 @@ const MenuKbd = styled.span`
   font-family: ${({ theme }) => theme.mono};
   font-size: 10px;
   color: ${({ theme }) => theme.textDim};
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
+  background: ${({ theme }) => theme.bgHover};
   border-radius: 3px;
   padding: 1px 5px;
+  margin-left: auto;
 `
 
 const loadSlide = keyframes`
@@ -213,12 +208,12 @@ const TableWrap = styled.div`
   flex: 1;
   overflow: auto;
   min-height: 0;
-  background: ${({ theme }) => theme.bg};
   overscroll-behavior: contain;
 `
 
 const Table = styled.table`
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
   min-width: max-content;
 `
@@ -228,68 +223,67 @@ const Th = styled.th`
   top: 0;
   z-index: 2;
   background: ${({ theme }) => theme.bgElev2};
-  font-family: ${({ theme }) => theme.sans};
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   border-bottom: 1px solid ${({ theme }) => theme.border};
-  padding: 5px 12px;
+  padding: 8px 14px;
   text-align: left;
-  border-right: 1px solid ${({ theme }) => theme.borderSoft};
   white-space: nowrap;
+  color: ${({ theme }) => theme.textDim};
+  user-select: none;
 `
 
 const ColType = styled.span`
   display: block;
-  font-family: ${({ theme }) => theme.mono};
   font-size: 9px;
   font-weight: 400;
   color: ${({ theme }) => theme.textDim};
+  opacity: 0.5;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-top: 1px;
+  letter-spacing: 0.4px;
+  margin-top: 2px;
 `
 
-const Td = styled.td<{ $selected?: boolean; $empty?: boolean; $error?: boolean; $editable?: boolean }>`
-  padding: 5px 12px;
+const Td = styled.td<{ $empty?: boolean; $error?: boolean }>`
+  padding: 7px 14px;
   text-align: left;
   border-bottom: 1px solid ${({ theme }) => theme.borderSoft};
-  border-right: 1px solid ${({ theme }) => theme.borderSoft};
   white-space: nowrap;
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 12px;
+  font-size: 12.5px;
   max-width: 360px;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background 0.1s ease;
+  transition: background 0.08s ease;
 
   ${({ $empty, theme }) =>
-    $empty &&
-    `color: ${theme.textDim}; font-style: italic;`}
+    $empty && `color: ${theme.textDim}; opacity: 0.6;`}
+
   ${({ $error }) =>
-    $error &&
-    `background: rgba(241, 76, 76, 0.18);`}
-  ${({ $editable, theme }) =>
-    $editable &&
-    `cursor: text; &:hover { background: ${theme.accentDim}; }`}
+    $error && `background: rgba(217, 48, 37, 0.08);`}
 `
 
 const RowIdTd = styled(Td)`
   color: ${({ theme }) => theme.textDim};
   min-width: 50px;
   text-align: right;
-  background: rgba(255, 255, 255, 0.02);
+  font-size: 11px;
+  background: ${({ theme }) => theme.bgElev};
+  font-weight: 500;
 `
 
 const Tr = styled.tr<{ $selected?: boolean }>`
-  transition: background 0.1s ease, box-shadow 0.1s ease;
+  transition: background 0.06s ease;
+  cursor: pointer;
 
   &:hover {
     background: ${({ theme }) => theme.bgHover};
   }
 
   ${({ $selected, theme }) =>
-    $selected &&
-    `background: ${theme.bgSelect}; box-shadow: inset 2px 0 0 ${theme.accent}; &:hover { background: ${theme.bgSelectHover}; }`}
+    $selected && `
+    background: ${theme.bgSelect};
+    &:hover { background: ${theme.bgSelectHover}; }
+  `}
 `
 
 const CellInput = styled.input<{ $error?: boolean }>`
@@ -297,24 +291,24 @@ const CellInput = styled.input<{ $error?: boolean }>`
   background: ${({ theme }) => theme.bg};
   color: ${({ theme }) => theme.text};
   border: 1px solid ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
-  border-radius: 2px;
-  padding: 3px 5px;
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 12px;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12.5px;
   user-select: text;
+  min-width: 80px;
   transition: border-color 0.15s, box-shadow 0.15s;
 
   &:focus {
     outline: none;
-    box-shadow: 0 0 0 2px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
+    box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
   }
 `
 
 const EmptyMsg = styled.td`
   color: ${({ theme }) => theme.textDim};
-  font-style: italic;
   text-align: center;
-  padding: 24px 12px;
+  padding: 40px 14px;
+  font-size: 13px;
 `
 
 export function TableViewer({ dbName }: { dbName: string }) {
@@ -416,35 +410,32 @@ export function TableViewer({ dbName }: { dbName: string }) {
         <TitleGroup>
           <h2>{currentTable}</h2>
           <PaneMeta>
-            {rows.length} registros · {columns.length} columnas
+            {rows.length} registro{rows.length !== 1 ? 's' : ''} · {columns.length} columna{columns.length !== 1 ? 's' : ''}
           </PaneMeta>
         </TitleGroup>
         <PaneActions>
-          <Button $variant="primary" onClick={openInsertForm}>
-            + Agregar registro
+          <Button $variant="primary" $size="sm" onClick={openInsertForm}>
+            <Plus size={14} />
+            Agregar
           </Button>
           <MenuWrap ref={menuRef}>
-            <MenuTrigger $open={tableMenuOpen} onClick={toggleTableMenu}>
-              Opciones
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path
-                  d="M1.5 3.5L5 7l3.5-3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+            <MenuTrigger $open={tableMenuOpen} onClick={toggleTableMenu} title="Opciones">
+              <MoreVertical />
             </MenuTrigger>
             <MenuDropdown $open={tableMenuOpen}>
               <MenuItem disabled={selectedRowId == null} onClick={openEditForm}>
-                Modificar registro <MenuKbd>F2</MenuKbd>
+                <Edit3 size={15} />
+                Modificar registro
+                <MenuKbd>F2</MenuKbd>
               </MenuItem>
               <MenuItem $danger disabled={selectedRowId == null} onClick={handleDeleteRow}>
-                Eliminar registro <MenuKbd>Supr</MenuKbd>
+                <Trash2 size={15} />
+                Eliminar registro
+                <MenuKbd>Supr</MenuKbd>
               </MenuItem>
               <MenuSep />
               <MenuItem $danger onClick={handleDropTable}>
+                <Trash2 size={15} />
                 Eliminar tabla
               </MenuItem>
             </MenuDropdown>
@@ -457,7 +448,7 @@ export function TableViewer({ dbName }: { dbName: string }) {
           <Table>
             <thead>
               <tr>
-                <Th style={{ textAlign: 'right' }}>id</Th>
+                <Th style={{ textAlign: 'right', width: 60 }}>id</Th>
                 {columns.map((c) => (
                   <Th key={c.col_name}>
                     {c.col_name}
@@ -470,7 +461,7 @@ export function TableViewer({ dbName }: { dbName: string }) {
               {rows.length === 0 && (
                 <tr>
                   <EmptyMsg colSpan={columns.length + 1}>
-                    Tabla vacia. Presiona "+ Agregar registro".
+                    Tabla vacia. Haz clic en "Agregar" para insertar un registro.
                   </EmptyMsg>
                 </tr>
               )}
@@ -618,7 +609,7 @@ function EditableCell({
   }
 
   return (
-    <Td $empty={isEmpty} $error={error} $editable onDoubleClick={startEdit}>
+    <Td $empty={isEmpty} $error={error} onDoubleClick={startEdit}>
       {displayText}
     </Td>
   )

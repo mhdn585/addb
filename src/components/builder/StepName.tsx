@@ -1,109 +1,106 @@
-import { useEffect, useRef } from 'react'
-import type { KeyboardEvent } from 'react'
 import styled from 'styled-components'
-import {
-  BuilderInput,
-  BuilderFieldHead,
-  BuilderFieldLabel,
-  BuilderHint,
-  Kbd
-} from './BuilderStyles'
-import { useBuilderStore } from '@/stores/builderStore'
+import { Check } from 'lucide-react'
+import { Input, Field, FieldLabel, FieldHint, FieldError } from '@/styles/components/Input'
+import { Badge } from '@/styles/components/Misc'
+import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
 import { IDENT_RE } from '@/utils/constants'
-import { useToast } from '@/hooks/useToast'
 
-const StatusRow = styled.div`
+const NameInput = styled(Input)`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 14px;
+  padding-right: 40px;
+`
+
+const InputWrap = styled.div`
+  position: relative;
+`
+
+const ValidIcon = styled.span<{ $show: boolean }>`
+  position: absolute;
+  right: 12px;
+  top: 50%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 9px;
-  min-height: 16px;
-`
+  color: ${({ theme }) => theme.ok};
+  opacity: ${({ $show }) => ($show ? 1 : 0)};
+  transform: translateY(-50%) scale(${({ $show }) => ($show ? 1 : 0.5)});
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
 
-const StatusDot = styled.span<{ $state: 'empty' | 'valid' | 'invalid' }>`
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  opacity: ${({ $state }) => ($state === 'empty' ? 0 : 1)};
-  transform: ${({ $state }) => ($state === 'empty' ? 'scale(0.4)' : 'scale(1)')};
-  background: ${({ $state, theme }) => ($state === 'valid' ? theme.ok : theme.danger)};
-  box-shadow: ${({ $state, theme }) =>
-    $state === 'valid'
-      ? `0 0 6px ${theme.ok}`
-      : $state === 'invalid'
-        ? `0 0 6px ${theme.danger}`
-        : 'none'};
-  transition: opacity 0.2s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-    background 0.2s, box-shadow 0.2s;
-`
-
-const StatusText = styled.span<{ $state: 'empty' | 'valid' | 'invalid' }>`
-  font-size: 11px;
-  line-height: 1.45;
-  color: ${({ $state, theme }) =>
-    $state === 'valid' ? theme.ok : $state === 'invalid' ? theme.dangerHover : theme.textDim};
-  transition: color 0.2s;
-`
-
-const NAME_RULE = 'Solo letras, numeros y guion bajo; debe iniciar con letra o guion bajo.'
-
-export function StepName({ onNext }: { onNext: () => void }) {
-  const { tableName, setTableName, setStep, step } = useBuilderStore()
-  const { showToast } = useToast()
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (step === 'name') {
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
-  }, [step])
-
-  const trimmed = tableName.trim()
-  const validity: 'empty' | 'valid' | 'invalid' =
-    trimmed === '' ? 'empty' : IDENT_RE.test(trimmed) ? 'valid' : 'invalid'
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
-    const name = tableName.trim()
-    if (!name || !IDENT_RE.test(name)) {
-      showToast(
-        'Nombre de tabla invalido. Debe iniciar con letra o _ y contener solo letras, numeros o guion bajo.',
-        'error'
-      )
-      return
-    }
-    setTableName(name)
-    setStep('count')
-    onNext()
+  svg {
+    width: 16px;
+    height: 16px;
   }
+`
+
+function nameError(name: string): string | null {
+  const t = name.trim()
+  if (!t) return null
+  if (IDENT_RE.test(t)) return null
+  if (/^[0-9]/.test(t)) return 'El nombre debe empezar con una letra o guion bajo.'
+  return 'Solo se permiten letras, numeros y guion bajo, sin espacios.'
+}
+
+export function StepName({
+  value,
+  onChange,
+  onNext
+}: {
+  value: string
+  onChange: (v: string) => void
+  onNext: () => void
+}) {
+  const trimmed = value.trim()
+  const isEmpty = trimmed.length === 0
+  const error = nameError(value)
+  const isValid = !isEmpty && !error
 
   return (
-    <div>
-      <BuilderFieldHead>
-        <BuilderFieldLabel>Nombre de la tabla</BuilderFieldLabel>
-        <BuilderHint>
-          Escribe el nombre y presiona <Kbd>Enter</Kbd>
-        </BuilderHint>
-      </BuilderFieldHead>
-      <BuilderInput
-        ref={inputRef}
-        value={tableName}
-        onChange={(e) => setTableName(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="ej. clientes"
-        autoComplete="off"
-        spellCheck="false"
-        maxLength={64}
-      />
-      <StatusRow>
-        <StatusDot $state={validity} />
-        <StatusText $state={validity}>
-          {validity === 'valid' ? 'Nombre valido. Presiona Enter para continuar.' : NAME_RULE}
-        </StatusText>
-      </StatusRow>
-    </div>
+    <BuilderCard>
+      <BuilderTitle>Paso 1: Nombre de la tabla</BuilderTitle>
+      <BuilderDesc>
+        Elige un nombre descriptivo para tu tabla. Usa letras, numeros o guion bajo.
+      </BuilderDesc>
+      <Field>
+        <FieldLabel htmlFor="table-name">
+          Nombre
+          {isEmpty ? (
+            <Badge>Obligatorio</Badge>
+          ) : isValid ? (
+            <Badge $variant="accent">Valido</Badge>
+          ) : (
+            <Badge $variant="danger">Invalido</Badge>
+          )}
+        </FieldLabel>
+        <InputWrap>
+          <NameInput
+            id="table-name"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && isValid) onNext()
+            }}
+            placeholder="ej: clientes"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={120}
+            autoFocus
+            $error={!!error}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'table-name-error' : 'table-name-hint'}
+          />
+          <ValidIcon $show={isValid}>
+            <Check size={16} strokeWidth={3} />
+          </ValidIcon>
+        </InputWrap>
+        {error ? (
+          <FieldError id="table-name-error">{error}</FieldError>
+        ) : (
+          <FieldHint id="table-name-hint">
+            Presiona <Kbd>Enter</Kbd> para continuar
+          </FieldHint>
+        )}
+      </Field>
+    </BuilderCard>
   )
 }

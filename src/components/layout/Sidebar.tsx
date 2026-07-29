@@ -1,59 +1,88 @@
-import { useRef, useEffect, useCallback, useState } from 'react'
+import { useRef, useCallback, useEffect } from 'react'
 import styled from 'styled-components'
+import { Database, Table2, Plus, Trash2, ChevronLeft, PanelRightClose } from 'lucide-react'
 import { useTableStore } from '@/stores/tableStore'
 import { useUiStore } from '@/stores/uiStore'
 import { useTable } from '@/hooks/useTable'
 import { useModal } from '@/hooks/useModal'
 import { Button } from '@/styles/components/Button'
 
-interface GlowPosition {
-  top: number
-  height: number
-  visible: boolean
-}
-
-const SidebarEl = styled.aside<{ $width: number }>`
+const SidebarEl = styled.aside<{ $width: number; $collapsed: boolean }>`
   position: relative;
   z-index: 3;
-  width: ${({ $width }) => $width}px;
-  min-width: 180px;
-  max-width: 420px;
+  width: ${({ $collapsed, $width }) => ($collapsed ? '48px' : $width + 'px')};
+  min-width: ${({ $collapsed }) => ($collapsed ? '48px' : '180px')};
+  max-width: ${({ $collapsed }) => ($collapsed ? '48px' : '420px')};
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   background: ${({ theme }) => theme.bgElev};
   border-right: 1px solid ${({ theme }) => theme.border};
   min-height: 0;
+  transition: width 0.25s ease, min-width 0.25s ease;
+  overflow: hidden;
 `
 
-const SidebarHead = styled.div`
-  padding: 12px 12px 10px;
+const SidebarHead = styled.div<{ $collapsed: boolean }>`
+  padding: ${({ $collapsed }) => ($collapsed ? '8px' : '14px 14px 12px')};
   border-bottom: 1px solid ${({ theme }) => theme.borderSoft};
   display: flex;
-  flex-direction: column;
+  flex-direction: ${({ $collapsed }) => ($collapsed ? 'column' : 'column')};
   gap: 10px;
   flex-shrink: 0;
+  align-items: ${({ $collapsed }) => ($collapsed ? 'center' : 'stretch')};
 `
 
-const SidebarDb = styled.div`
+const SidebarTopRow = styled.div<{ $collapsed: boolean }>`
   display: flex;
   align-items: center;
   gap: 8px;
+  justify-content: ${({ $collapsed }) => ($collapsed ? 'center' : 'space-between')};
   min-width: 0;
+`
 
-  svg {
-    color: ${({ theme }) => theme.accent};
-    flex-shrink: 0;
-  }
+const SidebarDb = styled.div<{ $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'flex')};
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: ${({ theme }) => theme.accent};
 `
 
 const DbName = styled.span`
-  font-family: ${({ theme }) => theme.mono};
   font-weight: 600;
-  font-size: 12px;
+  font-size: 12.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: ${({ theme }) => theme.text};
+`
+
+const CollapseBtn = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: ${({ theme }) => theme.textDim};
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+
+  svg { width: 16px; height: 16px; }
+
+  &:hover {
+    background: ${({ theme }) => theme.bgHover};
+    color: ${({ theme }) => theme.text};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
 `
 
 const SidebarSection = styled.div`
@@ -62,90 +91,96 @@ const SidebarSection = styled.div`
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 `
 
-const SectionLabel = styled.div`
-  display: flex;
+const SectionLabel = styled.div<{ $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'flex')};
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px 6px;
-  font-size: 10px;
+  padding: 12px 14px 6px;
+  font-size: 10.5px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.7px;
   color: ${({ theme }) => theme.textDim};
   flex-shrink: 0;
 `
 
-const TableNavList = styled.nav`
+const TableNavList = styled.nav<{ $collapsed: boolean }>`
   display: flex;
   flex-direction: column;
-  padding: 2px 0 12px;
+  padding: 4px 0 12px;
+  align-items: ${({ $collapsed }) => ($collapsed ? 'center' : 'stretch')};
 `
 
-const NavItem = styled.div<{ $active: boolean }>`
+const NavItem = styled.div<{ $active: boolean; $collapsed: boolean }>`
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: ${({ $collapsed }) => ($collapsed ? 'column' : 'column')};
   gap: 2px;
-  padding: 7px 30px 7px 14px;
+  padding: ${({ $collapsed }) => ($collapsed ? '8px 0' : '8px 12px 8px 14px')};
   cursor: pointer;
   transition: background 0.12s ease;
+  border-radius: ${({ $collapsed }) => ($collapsed ? '6px' : '0')};
+  margin: ${({ $collapsed }) => ($collapsed ? '2px 6px' : '0')};
+  align-items: ${({ $collapsed }) => ($collapsed ? 'center' : 'stretch')};
+  width: ${({ $collapsed }) => ($collapsed ? '36px' : 'auto')};
 
-  &::after {
+  &::before {
     content: '';
     position: absolute;
-    right: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 2px;
-    border-radius: 2px 0 0 2px;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
     background: ${({ theme }) => theme.accent};
-    opacity: 0;
+    opacity: ${({ $active }) => ($active ? 1 : 0)};
     transition: opacity 0.15s ease;
     pointer-events: none;
   }
 
   &:hover {
-    background: ${({ theme }) => theme.bgHover};
-
-    &::after {
-      opacity: 0.35;
-    }
+    background: ${({ $collapsed, theme }) => ($collapsed ? theme.bgHover : theme.bgHover)};
+    border-radius: ${({ $collapsed }) => ($collapsed ? '6px' : '0')};
   }
 
-  ${({ $active, theme }) =>
-    $active &&
-    `
+  ${({ $active, theme, $collapsed }) =>
+    $active && !$collapsed && `
     background: ${theme.bgSelect};
-    box-shadow: inset -18px 0 22px -16px ${theme.accentGlow};
+    &:hover { background: ${theme.bgSelectHover}; }
+  `}
 
-    &::after {
-      opacity: 0;
-    }
+  ${({ $active, theme, $collapsed }) =>
+    $active && $collapsed && `
+    background: ${theme.bgSelect};
+    color: ${theme.accent};
+    &:hover { background: ${theme.bgSelectHover}; }
   `}
 `
 
-const NavName = styled.div<{ $active: boolean }>`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 12px;
+const NavName = styled.span<{ $active: boolean; $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'block')};
+  font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: ${({ $active }) => ($active ? '#fff' : 'inherit')};
+  color: ${({ $active }) => ($active ? 'inherit' : 'inherit')};
 `
 
-const NavMeta = styled.div<{ $active: boolean }>`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 10px;
-  color: ${({ $active, theme }) => ($active ? 'rgba(255,255,255,0.65)' : theme.textDim)};
+const NavMeta = styled.span<{ $active: boolean; $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'block')};
+  font-size: 10.5px;
+  color: ${({ $active, theme }) => ($active ? theme.accent : theme.textDim)};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 `
 
-const DelBtn = styled.button`
+const DelBtn = styled.button<{ $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'flex')};
   position: absolute;
   right: 6px;
   top: 50%;
@@ -154,10 +189,8 @@ const DelBtn = styled.button`
   border: none;
   color: ${({ theme }) => theme.danger};
   cursor: pointer;
-  font-size: 12px;
-  line-height: 1;
-  padding: 3px 5px;
-  border-radius: 3px;
+  padding: 4px;
+  border-radius: 4px;
   opacity: 0;
   transition: opacity 0.12s, background 0.12s;
 
@@ -171,97 +204,34 @@ const DelBtn = styled.button`
   }
 `
 
-const GlowIndicator = styled.div<{ $top: number; $height: number; $visible: boolean }>`
-  position: absolute;
-  right: -1px;
-  top: ${({ $top }) => $top}px;
-  width: 2px;
-  height: ${({ $height }) => $height}px;
-  border-radius: 2px 0 0 2px;
-  background: ${({ theme }) => theme.accent};
-  opacity: ${({ $visible }) => ($visible ? 1 : 0)};
-  pointer-events: none;
-  z-index: 4;
-  box-shadow: 0 0 6px ${({ theme }) => theme.accentGlow},
-    0 0 14px ${({ theme }) => theme.accentGlowSoft},
-    5px 0 22px ${({ theme }) => theme.accentGlowSoft};
-  transition: top 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    height 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease;
-`
-
-const LoadingText = styled.p`
+const LoadingText = styled.p<{ $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'block')};
   color: ${({ theme }) => theme.textDim};
-  padding: 8px 12px;
+  padding: 8px 14px;
   margin: 0;
+  font-size: 12px;
 `
 
-const Badge = styled.span`
-  display: inline-block;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 3px;
-  padding: 1px 6px;
-  font-size: 10px;
-  font-family: ${({ theme }) => theme.mono};
-  color: ${({ theme }) => theme.textDim};
+const NavIcon = styled.div<{ $active: boolean }>`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: ${({ $active, theme }) => ($active ? theme.accent : theme.textDim)};
+  svg { width: 16px; height: 16px; }
+`
+
+const ActionBtnWrap = styled.div<{ $collapsed: boolean }>`
+  display: ${({ $collapsed }) => ($collapsed ? 'none' : 'block')};
 `
 
 export function Sidebar({ dbName, onNewTable }: { dbName: string; onNewTable: () => void }) {
   const { tables, currentTable, loading, setCurrentTable, dropTable } = useTable()
   const sidebarWidth = useUiStore((s) => s.sidebarWidth)
+  const setSidebarWidth = useUiStore((s) => s.setSidebarWidth)
   const { confirm, closeModal } = useModal()
-  const sidebarRef = useRef<HTMLElement>(null)
   const sectionRef = useRef<HTMLDivElement>(null)
-  const navRef = useRef<HTMLElement>(null)
-  const [glow, setGlow] = useState<GlowPosition>({ top: 0, height: 0, visible: false })
 
-  const positionGlow = useCallback(() => {
-    const sidebar = sidebarRef.current
-    const section = sectionRef.current
-    const nav = navRef.current
-    if (!sidebar || !section || !nav) {
-      setGlow((g) => (g.visible ? { top: 0, height: 0, visible: false } : g))
-      return
-    }
-    const active = nav.querySelector('[data-active="true"]') as HTMLElement | null
-    if (!active) {
-      setGlow((g) => (g.visible ? { top: 0, height: 0, visible: false } : g))
-      return
-    }
-    const itemRect = active.getBoundingClientRect()
-    const sectionRect = section.getBoundingClientRect()
-    const sidebarRect = sidebar.getBoundingClientRect()
-    const top = Math.max(itemRect.top, sectionRect.top)
-    const bottom = Math.min(itemRect.bottom, sectionRect.bottom)
-    if (bottom - top < 2) {
-      setGlow((g) => (g.visible ? { top: 0, height: 0, visible: false } : g))
-      return
-    }
-    const nextTop = top - sidebarRect.top
-    const nextHeight = bottom - top
-    setGlow((g) => {
-      if (
-        g.visible &&
-        Math.abs(g.top - nextTop) < 0.5 &&
-        Math.abs(g.height - nextHeight) < 0.5
-      ) {
-        return g
-      }
-      return { top: nextTop, height: nextHeight, visible: true }
-    })
-  }, [])
-
-  useEffect(() => {
-    positionGlow()
-    const section = sectionRef.current
-    const onScroll = () => positionGlow()
-    if (section) section.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      if (section) section.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-    }
-  }, [positionGlow, tables, currentTable])
+  const collapsed = sidebarWidth <= 72
 
   const handleDropTable = (tableName: string) => {
     confirm(
@@ -274,59 +244,71 @@ export function Sidebar({ dbName, onNewTable }: { dbName: string; onNewTable: ()
     )
   }
 
+  const toggleCollapse = useCallback(() => {
+    setSidebarWidth(collapsed ? 240 : 52)
+  }, [collapsed, setSidebarWidth])
+
   return (
-    <SidebarEl ref={sidebarRef} $width={sidebarWidth}>
-      <SidebarHead>
-        <SidebarDb>
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-            <ellipse cx="8" cy="3.2" rx="5.6" ry="2" stroke="currentColor" strokeWidth="1.3" />
-            <path
-              d="M2.4 3.2v9.6c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2V3.2"
-              stroke="currentColor"
-              strokeWidth="1.3"
-            />
-            <path d="M2.4 8c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2" stroke="currentColor" strokeWidth="1.3" />
-          </svg>
-          <DbName title={dbName}>{dbName}</DbName>
-        </SidebarDb>
-        <Button $variant="primary" $size="sm" onClick={onNewTable}>
-          + Nueva tabla
-        </Button>
+    <SidebarEl $width={sidebarWidth} $collapsed={collapsed}>
+      <SidebarHead $collapsed={collapsed}>
+        <SidebarTopRow $collapsed={collapsed}>
+          <SidebarDb $collapsed={collapsed}>
+            <Database size={16} strokeWidth={1.5} />
+            <DbName title={dbName}>{dbName}</DbName>
+          </SidebarDb>
+          <CollapseBtn onClick={toggleCollapse} title={collapsed ? 'Expandir panel' : 'Colapsar panel'}>
+            {collapsed ? <PanelRightClose size={16} /> : <ChevronLeft size={16} />}
+          </CollapseBtn>
+        </SidebarTopRow>
+        <ActionBtnWrap $collapsed={collapsed}>
+          <Button $variant="primary" $size="sm" onClick={onNewTable}>
+            <Plus size={13} />
+            Nueva tabla
+          </Button>
+        </ActionBtnWrap>
       </SidebarHead>
       <SidebarSection ref={sectionRef}>
-        <SectionLabel>
+        <SectionLabel $collapsed={collapsed}>
           <span>Tablas</span>
-          <Badge>{tables.length}</Badge>
+          {!collapsed && <span style={{ color: 'inherit' }}>{tables.length}</span>}
         </SectionLabel>
-        <TableNavList ref={navRef}>
+        <TableNavList $collapsed={collapsed}>
           {tables.length === 0 && (
-            <LoadingText>{loading ? 'Cargando tablas...' : 'Sin tablas'}</LoadingText>
+            <LoadingText $collapsed={collapsed}>
+              {loading ? 'Cargando tablas...' : 'Sin tablas'}
+            </LoadingText>
           )}
           {tables.map((t) => (
             <NavItem
               key={t.name}
               $active={t.name === currentTable}
-              data-active={t.name === currentTable}
+              $collapsed={collapsed}
               onClick={() => setCurrentTable(t.name)}
+              title={collapsed ? t.name : undefined}
             >
-              <NavName $active={t.name === currentTable}>{t.name}</NavName>
-              <NavMeta $active={t.name === currentTable}>
+              <NavIcon $active={t.name === currentTable}>
+                <Table2 size={16} strokeWidth={1.5} />
+              </NavIcon>
+              <NavName $active={t.name === currentTable} $collapsed={collapsed}>
+                {t.name}
+              </NavName>
+              <NavMeta $active={t.name === currentTable} $collapsed={collapsed}>
                 {t.columns.length} cols · {t.rowCount} regs
               </NavMeta>
               <DelBtn
+                $collapsed={collapsed}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleDropTable(t.name)
                 }}
                 title="Eliminar tabla"
               >
-                ×
+                <Trash2 size={13} />
               </DelBtn>
             </NavItem>
           ))}
         </TableNavList>
       </SidebarSection>
-      <GlowIndicator $top={glow.top} $height={glow.height} $visible={glow.visible} />
     </SidebarEl>
   )
 }

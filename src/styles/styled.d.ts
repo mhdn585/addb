@@ -1,6 +1,6 @@
 import 'styled-components'
-import { darkTheme } from './theme'
+import type { AppTheme } from './theme'
 
 declare module 'styled-components' {
-  export interface DefaultTheme extends typeof darkTheme {}
+  export interface DefaultTheme extends AppTheme {}
 }

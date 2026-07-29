@@ -1,51 +1,65 @@
 import styled from 'styled-components'
+import { Table2, Plus } from 'lucide-react'
 import { Button } from '@/styles/components/Button'
 
-const Container = styled.div`
-  margin: auto;
+const Wrap = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 40px 20px;
+`
+
+const Content = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   text-align: center;
-  padding: 40px 24px;
-  max-width: 420px;
+  max-width: 380px;
 `
 
-const Icon = styled.svg`
-  color: ${({ theme }) => theme.border};
-  margin-bottom: 6px;
+const IconWrap = styled.div`
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.accentDim};
+  color: ${({ theme }) => theme.accent};
 `
 
 const Title = styled.h2`
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
+  color: ${({ theme }) => theme.text};
 `
 
 const Text = styled.p`
-  margin: 0 0 8px;
-  color: ${({ theme }) => theme.textDim};
-  font-size: 12px;
+  margin: 0;
+  font-size: 13px;
   line-height: 1.6;
+  color: ${({ theme }) => theme.textDim};
 `
 
-export function EmptyState({ onCreateFirstTable }: { onCreateFirstTable: () => void }) {
+export function EmptyState({ onNewTable }: { onNewTable: () => void }) {
   return (
-    <Container>
-      <Icon width="72" height="72" viewBox="0 0 72 72" fill="none">
-        <rect x="10" y="14" width="52" height="44" rx="4" stroke="currentColor" strokeWidth="2.5" />
-        <path d="M10 28h52" stroke="currentColor" strokeWidth="2.5" />
-        <path d="M28 28v30" stroke="currentColor" strokeWidth="2.5" />
-        <path d="M46 28v30" stroke="currentColor" strokeWidth="2.5" />
-        <path d="M10 43h52" stroke="currentColor" strokeWidth="2.5" opacity="0.45" />
-        <circle cx="19" cy="21" r="2" fill="currentColor" opacity="0.7" />
-        <circle cx="37" cy="21" r="2" fill="currentColor" opacity="0.7" />
-        <circle cx="55" cy="21" r="2" fill="currentColor" opacity="0.7" />
-      </Icon>
-      <Title>Sin tablas todavia</Title>
-      <Text>Esta base de datos esta vacia. Crea tu primera tabla para empezar a cargar datos.</Text>
-      <Button $variant="primary" onClick={onCreateFirstTable}>Crear primera tabla</Button>
-    </Container>
+    <Wrap>
+      <Content>
+        <IconWrap>
+          <Table2 size={28} strokeWidth={1.3} />
+        </IconWrap>
+        <Title>Aun no hay tablas</Title>
+        <Text>
+          Crea tu primera tabla para empezar a organizar los datos de tu negocio. El asistente te guiara paso a paso.
+        </Text>
+        <Button $variant="primary" onClick={onNewTable}>
+          <Plus size={15} />
+          Crear primera tabla
+        </Button>
+      </Content>
+    </Wrap>
   )
 }

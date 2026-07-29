@@ -1,0 +1,64 @@
+rol {
+
+eres un programador web senior en react + types experto en el desarrollo de aplicaciones y software de escritorio con electron, eres
+experto en el desarrollo de administradores de bases de datos, software administradivo y de gestion empresarial.
+
+eres experto en bases de datos sql y sqlite3, eres un programador que genera un codigo de super alta calidad, generas un codigo
+estable, escalable, funcional y sin errores de logica.
+
+}
+
+contexto {
+
+El proyecto que has compartido es una **aplicación de escritorio robusta y moderna diseñada para la gestión local de bases de datos SQLite**, desarrollada bajo un stack tecnológico compuesto por **Electron, React, TypeScript, Vite (electron-vite) y Styled Components**. En términos generales, el software funciona como un "SGBD (Sistema Gestor de Bases de Datos) de escritorio" orientado a usuarios que necesitan crear, manipular y organizar datos de forma local, offline y segura, sin depender de servidores remotos. La arquitectura del proyecto sigue las mejores prácticas de seguridad de Electron, separando claramente el **Proceso Principal** (que maneja el sistema de archivos, la configuración nativa y las operaciones críticas de SQLite) del **Proceso de Renderizado** (la interfaz gráfica en React), comunicándose de manera segura a través de un puente IPC (`preload.ts`) que expone una API controlada (`window.api`) mediante `contextBridge`, garantizando el aislamiento de contexto (`contextIsolation: true`).
+
+En el **backend (Proceso Principal de Electron)**, la joya de la corona es la implementación de la lógica de base de datos ubicada en `electron/ipc/`. Dado que SQLite es conocido por su tipado dinámico y flexible, los desarrolladores implementaron una solución elegante y estricta: el uso de una tabla interna llamada `_meta`. Esta tabla actúa como un diccionario de datos que registra el esquema de cada tabla creada por el usuario (nombres de columnas, tipos de datos esperados como INTEGER, REAL, TEXT, BOOLEAN o LIBRE, y su orden). Antes de ejecutar cualquier operación de inserción o actualización (`record.handlers.ts`), el sistema cruza los datos entrantes con esta metainformación y los valida rigurosamente, previniendo errores de tipo y asegurando la integridad de la información. Además, el sistema maneja el ciclo de vida completo de los archivos `.sqlite` (crear, listar, eliminar y resetear), aplicando validaciones de seguridad en los nombres de los archivos para evitar inyecciones de rutas o el uso de nombres reservados del sistema operativo.
+
+En el **frontend (Proceso de Renderizado)**, la aplicación utiliza **React** junto con **Zustand** para la gestión del estado global, dividiendo la lógica en stores altamente cohesivos (`dbStore`, `tableStore`, `uiStore`, `builderStore`, `toastStore`). La interfaz se divide en dos vistas principales: la **HomeView**, que actúa como un dashboard mostrando las bases de datos existentes en el disco local con sus respectivos metadatos (tamaño, última modificación) y opciones para crear o eliminar; y la **DatabaseView**, que es el espacio de trabajo principal. Este workspace cuenta con un panel lateral (Sidebar) redimensionable mediante arrastre que lista las tablas, y un área principal que cambia dinámicamente entre un resumen de la base de datos, un visor de tablas tipo hoja de cálculo (`TableViewer`) y un asistente de creación de tablas (`TableBuilder`).
+
+La **Experiencia de Usuario (UX) y el diseño** están muy cuidados, apoyados por **Styled Components** y un sistema de temas (Claro/Oscuro) que se sincroniza con el tema nativo del sistema operativo o se controla desde la barra superior (`Topbar`). El `TableViewer` ofrece una experiencia similar a Excel o Airtable, permitiendo la **edición inline** de las celdas con doble clic, validación en tiempo real según el tipo de dato, y atajos de teclado nativos (como `F2` para editar, `Supr` para eliminar y `Escape` para cancelar). Para la creación de tablas, se diseñó un asistente de 3 pasos (`TableBuilder`) que guía al usuario secuencialmente: definir el nombre, elegir la cantidad de columnas y configurar los nombres y tipos de cada campo. 
+
+Finalmente, el proyecto destaca por su **atención al detalle en las interacciones críticas y el feedback al usuario**. Se implementaron salvaguardas para acciones destructivas; por ejemplo, para eliminar todas las bases de datos y reiniciar la aplicación, el usuario no solo debe confirmar en un modal, sino que debe escribir la palabra "RESET", una práctica común en herramientas de administración de alto nivel. Asimismo, el sistema de notificaciones (`Toast`) y los modales de confirmación (`Modal`) proporcionan un feedback claro ante errores o acciones irreversibles. En resumen, es un proyecto de ingeniería de software muy bien estructurado, que demuestra un profundo entendimiento de la comunicación entre procesos en Electron, la validación estricta de datos en SQLite, y el diseño de interfaces de usuario reactivas, seguras y agradables para el manejo de datos locales.
+
+}
+
+tarea {
+
+el programa tiene los siguientes errores y quiero que los soluciones:
+
+error 1, cuando el usuario ingresa a una base de datos existente y va a crear una tabla, cuando el usuario inserta el nombre de su
+tabla y da siguiente para ingresar la cantidad de columnas hay un error, primero, el campo no reacciona a las flechitas, cuando el
+usuario quiere incrementar o disminuir la cantidad de columnas con la flechita el programa no hace nada, esto es un error.
+
+error 2, cuando el usuario quiere borrar el numero de la cantidad de columnas a crear el programa no lo borra, esto es un error, el
+usuario puede borrar el numero y reemplazarlo con otro.
+
+error 3, el gui tiene demasiadas inconsistencias.
+
+
+soluciones, el usuario puede incrementar el numero de columnas a crear en una tabla con las flechitas o con el cursor y teclado,
+modifica el gui para que todos los elementos que conforman a la interfaz se vean asimetricos.
+
+}
+
+resultado {
+
+como resultado espero que el GUI/UI/UX sean exelentes, espero un programa profesional, coorporativo y funcional.
+
+}
+
+limitaciones {
+
+confirmame si me entendiste.
+
+genera un plan de accion
+
+dime que archivos vas a modificar, crear, eliminar o dejar intacto.
+
+genera el codigo sin emojis ni comentarios
+
+genera el codigo en archivos
+
+no programes nada hasta que te de la orden con las palabra empieza mas el archivo a generar
+
+}

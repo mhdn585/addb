@@ -1,100 +1,265 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, KeyboardEvent } from 'react'
-import styled from 'styled-components'
-import {
-  BuilderFieldHead,
-  BuilderFieldLabel,
-  BuilderHint,
-  BuilderNote,
-  BuilderInput,
-  Kbd
-} from './BuilderStyles'
-import { useBuilderStore } from '@/stores/builderStore'
-import { useToast } from '@/hooks/useToast'
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import styled, { keyframes } from 'styled-components'
+import { Minus, Plus } from 'lucide-react'
+import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
 
-const CountInput = styled(BuilderInput)`
-  max-width: 150px;
+const MIN_COLUMNS = 1
+const MAX_COLUMNS = 50
+
+function clampCount(n: number): number {
+  return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
+}
+
+const Center = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0 4px;
 `
 
-export function StepCount({ onNext }: { onNext: () => void }) {
-  const { colCount, setColCount, setStep, step } = useBuilderStore()
-  const { showToast } = useToast()
+const displayPop = keyframes`
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`
+
+const CountDisplay = styled.div`
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+  color: ${({ theme }) => theme.accent};
+  font-variant-numeric: tabular-nums;
+  animation: ${displayPop} 0.18s ease;
+`
+
+const CountLabel = styled.span`
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const Stepper = styled.div`
+  display: flex;
+  align-items: stretch;
+  margin-top: 4px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: ${({ theme }) => theme.accent};
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim};
+  }
+`
+
+const StepButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  background: ${({ theme }) => theme.bgElev2};
+  border: none;
+  color: ${({ theme }) => theme.textDim};
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.bgHover};
+    color: ${({ theme }) => theme.accent};
+  }
+
+  &:active:not(:disabled) {
+    background: ${({ theme }) => theme.accentDim};
+    color: ${({ theme }) => theme.accent};
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+`
+
+const StepDivider = styled.span`
+  width: 1px;
+  background: ${({ theme }) => theme.borderSoft};
+`
+
+const CountInput = styled.input`
+  width: 96px;
+  padding: 10px 4px;
+  background: transparent;
+  border: none;
+  color: ${({ theme }) => theme.accent};
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  user-select: text;
+
+  &:focus {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: ${({ theme }) => theme.textDim};
+    opacity: 0.5;
+  }
+`
+
+const Hint = styled.p`
+  margin: 0;
+  font-size: 11.5px;
+  color: ${({ theme }) => theme.textDim};
+  text-align: center;
+`
+
+export function StepCount({
+  value,
+  onChange
+}: {
+  value: number
+  onChange: (v: number) => void
+}) {
+  const [draft, setDraft] = useState<string>(() =>
+    value >= MIN_COLUMNS ? String(value) : ''
+  )
   const inputRef = useRef<HTMLInputElement>(null)
-  const [inputValue, setInputValue] = useState('')
+  const stepRef = useRef<(delta: number) => void>(() => undefined)
+
+  const commit = (next: number) => {
+    const clamped = clampCount(next)
+    setDraft(String(clamped))
+    onChange(clamped)
+  }
+
+  const step = (delta: number) => {
+    commit(value + delta)
+  }
+
+  stepRef.current = step
 
   useEffect(() => {
-    if (step === 'count') {
-      setInputValue(colCount > 0 ? String(colCount) : '')
-      inputRef.current?.focus()
+    if (value < MIN_COLUMNS) {
+      setDraft(String(MIN_COLUMNS))
+      onChange(MIN_COLUMNS)
     }
-  }, [step, colCount])
+  }, [])
 
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
-    setInputValue(val)
-    if (val === '') {
-      setColCount(0)
-    } else {
-      const parsed = parseInt(val, 10)
-      if (!isNaN(parsed)) {
-        setColCount(parsed)
-      }
+  useEffect(() => {
+    if (value < MIN_COLUMNS) return
+    setDraft((prev) => {
+      if (prev === '') return prev
+      const parsed = parseInt(prev, 10)
+      if (!isNaN(parsed) && clampCount(parsed) === value) return prev
+      return String(value)
+    })
+  }, [value])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (document.activeElement !== el) return
+      e.preventDefault()
+      stepRef.current(e.deltaY < 0 ? 1 : -1)
     }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 2)
+    setDraft(raw)
+    if (raw === '') return
+    onChange(clampCount(parseInt(raw, 10)))
+  }
+
+  const handleBlur = () => {
+    const parsed = parseInt(draft, 10)
+    if (draft === '' || isNaN(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    setDraft(String(clampCount(parsed)))
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      const n = colCount
-      if (Number.isNaN(n) || n < 1) {
-        showToast('Cantidad invalida. Debe ser al menos 1 columna.', 'error')
-        return
-      }
-      if (n > 100) {
-        showToast('Maximo 100 columnas.', 'error')
-        return
-      }
-      setStep('cols')
-      onNext()
-      return
-    }
-
     if (e.key === 'ArrowUp') {
       e.preventDefault()
-      const newVal = Math.min(100, colCount + 1)
-      setColCount(newVal)
-      setInputValue(String(newVal))
-    }
-
-    if (e.key === 'ArrowDown') {
+      step(1)
+    } else if (e.key === 'ArrowDown') {
       e.preventDefault()
-      const newVal = Math.max(0, colCount - 1)
-      setColCount(newVal)
-      setInputValue(String(newVal))
+      step(-1)
+    } else if (e.key === 'Enter') {
+      inputRef.current?.blur()
     }
   }
 
   return (
-    <div>
-      <BuilderFieldHead>
-        <BuilderFieldLabel>Cantidad de columnas</BuilderFieldLabel>
-        <BuilderHint>
-          Presiona <Kbd>Enter</Kbd> para generar los campos
-        </BuilderHint>
-      </BuilderFieldHead>
-      <CountInput
-        ref={inputRef}
-        type="number"
-        min={0}
-        max={100}
-        value={inputValue}
-        onChange={handleChange}
-        onKeyDown={handleKeyDown}
-        placeholder="ingrese el numero de columnas"
-        autoComplete="off"
-        spellCheck="false"
-      />
-      <BuilderNote>Entre 1 y 100 columnas.</BuilderNote>
-    </div>
+    <BuilderCard>
+      <BuilderTitle>Paso 2: Numero de columnas</BuilderTitle>
+      <BuilderDesc>
+        Define cuantas columnas tendra tu tabla. Usa los botones, las flechas del teclado o la
+        rueda del mouse para ajustar el valor.
+      </BuilderDesc>
+      <Center>
+        <CountDisplay key={value}>{value}</CountDisplay>
+        <CountLabel>{value === 1 ? 'columna' : 'columnas'}</CountLabel>
+        <Stepper>
+          <StepButton
+            type="button"
+            onClick={() => step(-1)}
+            disabled={value <= MIN_COLUMNS}
+            aria-label="Disminuir columnas"
+          >
+            <Minus />
+          </StepButton>
+          <StepDivider />
+          <CountInput
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            value={draft}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            onBlur={handleBlur}
+            placeholder={String(value)}
+            aria-label="Numero de columnas"
+            autoFocus
+          />
+          <StepDivider />
+          <StepButton
+            type="button"
+            onClick={() => step(1)}
+            disabled={value >= MAX_COLUMNS}
+            aria-label="Aumentar columnas"
+          >
+            <Plus />
+          </StepButton>
+        </Stepper>
+        <Hint>
+          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}
+        </Hint>
+      </Center>
+    </BuilderCard>
   )
 }

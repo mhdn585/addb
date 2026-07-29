@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import styled, { keyframes } from 'styled-components'
+import { Database, HardDrive, Plus, Trash2, RefreshCw, Clock, FolderOpen, AlertTriangle } from 'lucide-react'
 import { Button } from '@/styles/components/Button'
 import { Input } from '@/styles/components/Input'
 import { ModalDialog } from '@/components/common/Modal'
@@ -10,223 +11,399 @@ import { useDbStore } from '@/stores/dbStore'
 import { api } from '@/services/api'
 import { fmtBytes, fmtDate } from '@/utils/format'
 
-const cardIn = keyframes`from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; }`
-const shimmer = keyframes`0% { background-position: 120% 0; } 100% { background-position: -120% 0; }`
+const cardIn = keyframes`from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; }`
 
 const ViewSection = styled.section`
-flex: 1;
-overflow: auto;
-min-height: 0;
-padding: 30px 34px 52px;
-overscroll-behavior: contain;
-background:
-radial-gradient(920px 340px at 50% -140px, rgba(78, 161, 243, 0.07), transparent 70%),
-linear-gradient(rgba(255, 255, 255, 0.014) 1px, transparent 1px),
-linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
-background-size: auto, 30px 30px, 30px 30px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 36px 40px 60px;
+  overscroll-behavior: contain;
 `
-const HomeInner = styled.div`max-width: 980px; margin: 0 auto; width: 100%;`
 
-const HomeHeader = styled.div`display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap;`
-const TitleBlock = styled.div`min-width: 0;`
+const ViewInner = styled.div`
+  max-width: 1040px;
+  margin: 0 auto;
+  width: 100%;
+`
+
+const ViewHeader = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+`
+
+const TitleBlock = styled.div`
+  min-width: 0;
+`
+
 const H1 = styled.h1`
-margin: 0;
-font-size: 22px;
-font-weight: 700;
-letter-spacing: -0.4px;
-display: flex;
-align-items: center;
-gap: 10px;
-svg { color: ${({ theme }) => theme.accent}; flex-shrink: 0; }
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: ${({ theme }) => theme.text};
+
+  svg { color: ${({ theme }) => theme.accent}; flex-shrink: 0; }
 `
+
 const CountPill = styled.span`
-font-family: ${({ theme }) => theme.mono};
-font-size: 11px;
-font-weight: 600;
-color: ${({ theme }) => theme.accent};
-background: ${({ theme }) => theme.accentDim};
-border: 1px solid rgba(78, 161, 243, 0.3);
-border-radius: 10px;
-padding: 2px 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.accent};
+  background: ${({ theme }) => theme.accentDim};
+  border-radius: 20px;
+  padding: 2px 11px;
 `
+
 const HeaderMeta = styled.p`
-margin: 7px 0 0;
-font-family: ${({ theme }) => theme.mono};
-font-size: 11px;
-color: ${({ theme }) => theme.textDim};
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-max-width: 560px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  svg { width: 14px; height: 14px; opacity: 0.5; }
 `
-const HeaderActions = styled.div`display: flex; gap: 8px; flex-shrink: 0;`
+
+const HeaderActions = styled.div`
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  align-items: center;
+`
+
 const GhostIconBtn = styled.button<{ $danger?: boolean }>`
-display: inline-flex;
-align-items: center;
-gap: 7px;
-background: transparent;
-color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.textDim)};
-border: 1px solid ${({ $danger, theme }) => ($danger ? 'rgba(241, 76, 76, 0.35)' : theme.border)};
-border-radius: 4px;
-padding: 6px 12px;
-cursor: pointer;
-font-weight: 500;
-white-space: nowrap;
-transition: background 0.15s, border-color 0.15s, color 0.15s;
-&:hover {
-background: ${({ $danger, theme }) => ($danger ? theme.dangerDim : theme.bgHover)};
-border-color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.accent)};
-color: ${({ $danger, theme }) => ($danger ? theme.dangerHover : theme.text)};
-}
-&:focus-visible { outline: 1px solid ${({ theme }) => theme.accent}; outline-offset: 1px; }
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.textDim)};
+  border: 1px solid ${({ $danger, theme }) => ($danger ? 'rgba(217,48,37,0.3)' : theme.border)};
+  border-radius: 6px;
+  padding: 7px 13px;
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+
+  svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  &:hover {
+    background: ${({ $danger, theme }) => ($danger ? theme.dangerDim : theme.bgHover)};
+    border-color: ${({ $danger, theme }) => ($danger ? theme.danger : theme.accent)};
+    color: ${({ $danger, theme }) => ($danger ? theme.dangerHover : theme.text)};
+  }
+
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.accent}; outline-offset: 1px; }
 `
 
 const StatsStrip = styled.div`
-display: flex;
-align-items: center;
-margin: 22px 0 26px;
-padding: 11px 18px;
-background: ${({ theme }) => theme.bgElev};
-border: 1px solid ${({ theme }) => theme.border};
-border-radius: 6px;
-animation: ${cardIn} 0.3s ease backwards;
+  display: flex;
+  align-items: center;
+  margin-bottom: 28px;
+  padding: 14px 20px;
+  background: ${({ theme }) => theme.bgElev};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 10px;
+  animation: ${cardIn} 0.3s ease backwards;
 `
-const Stat = styled.div`
-display: flex;
-flex-direction: column;
-gap: 3px;
-padding: 0 22px;
-&:first-child { padding-left: 0; }
-`
-const StatLabel = styled.span`font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.9px; color: ${({ theme }) => theme.textDim};`
-const StatValue = styled.span`font-family: ${({ theme }) => theme.mono}; font-size: 13px; font-weight: 600; color: ${({ theme }) => theme.text};`
-const StatDivider = styled.span`width: 1px; height: 26px; background: ${({ theme }) => theme.borderSoft}; flex-shrink: 0;`
 
-const DbGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)); gap: 14px;`
+const Stat = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 24px;
+  &:first-child { padding-left: 0; }
+`
+
+const StatLabel = styled.span`
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: ${({ theme }) => theme.textDim};
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  svg { width: 13px; height: 13px; }
+`
+
+const StatValue = styled.span`
+  font-size: 15px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
+`
+
+const StatDivider = styled.span`
+  width: 1px;
+  height: 32px;
+  background: ${({ theme }) => theme.borderSoft};
+  flex-shrink: 0;
+`
+
+const DbGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+`
+
 const DbCard = styled.article<{ $delay: number }>`
-position: relative;
-display: flex;
-flex-direction: column;
-gap: 11px;
-background: ${({ theme }) => theme.bgElev};
-border: 1px solid ${({ theme }) => theme.border};
-border-radius: 8px;
-padding: 16px;
-cursor: pointer;
-overflow: hidden;
-transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s, background 0.18s;
-animation: ${cardIn} 0.34s ease backwards;
-animation-delay: ${({ $delay }) => $delay}ms;
-&::before {
-content: '';
-position: absolute;
-top: 0;
-left: 0;
-right: 0;
-height: 2px;
-background: linear-gradient(90deg, transparent, ${({ theme }) => theme.accent}, transparent);
-opacity: 0;
-transition: opacity 0.2s;
-}
-&:hover {
-border-color: rgba(78, 161, 243, 0.5);
-background: ${({ theme }) => theme.bgElev2};
-transform: translateY(-3px);
-box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 0 3px ${({ theme }) => theme.accentDim};
-&::before { opacity: 1; }
-}
-&:focus-visible { outline: 1px solid ${({ theme }) => theme.accent}; outline-offset: 2px; }
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: ${({ theme }) => theme.bgElev};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 12px;
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  animation: ${cardIn} 0.35s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+  box-shadow: ${({ theme }) =>
+    theme.bg === '#ffffff' ? '0 1px 3px rgba(0,0,0,0.05)' : '0 1px 3px rgba(0,0,0,0.15)'};
+
+  &:hover {
+    border-color: ${({ theme }) => theme.accent};
+    transform: translateY(-3px);
+    box-shadow: ${({ theme }) =>
+      theme.bg === '#ffffff'
+        ? '0 8px 24px rgba(0,0,0,0.1), 0 2px 6px rgba(0,0,0,0.06)'
+        : '0 8px 24px rgba(0,0,0,0.3), 0 2px 6px rgba(0,0,0,0.1)'};
+  }
+
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.accent}; outline-offset: 2px; }
 `
-const CardTop = styled.div`display: flex; align-items: center; gap: 12px; min-width: 0;`
+
+const CardTop = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+`
+
 const DbIcon = styled.div`
-width: 38px;
-height: 38px;
-border-radius: 8px;
-display: flex;
-align-items: center;
-justify-content: center;
-background: ${({ theme }) => theme.accentDim};
-color: ${({ theme }) => theme.accent};
-flex-shrink: 0;
-transition: box-shadow 0.2s, transform 0.2s;
-${DbCard}:hover & { box-shadow: 0 0 14px ${({ theme }) => theme.accentGlowSoft}; transform: scale(1.06); }
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.accentDim};
+  color: ${({ theme }) => theme.accent};
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+
+  svg { width: 20px; height: 20px; }
+
+  ${DbCard}:hover & {
+    transform: scale(1.06);
+  }
 `
-const CardName = styled.h3`margin: 0; font-family: ${({ theme }) => theme.mono}; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0;`
-const SizeBadge = styled.span`font-family: ${({ theme }) => theme.mono}; font-size: 10px; color: ${({ theme }) => theme.textDim}; background: ${({ theme }) => theme.bg}; border: 1px solid ${({ theme }) => theme.borderSoft}; border-radius: 3px; padding: 2px 7px; flex-shrink: 0;`
-const CardFoot = styled.div`display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 2px;`
-const CardDate = styled.span`font-size: 11px; color: ${({ theme }) => theme.textDim}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;`
-const CardBtns = styled.div`display: flex; align-items: center; gap: 6px; flex-shrink: 0;`
+
+const CardName = styled.h3`
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+`
+
+const SizeBadge = styled.span`
+  font-size: 11px;
+  color: ${({ theme }) => theme.textDim};
+  background: ${({ theme }) => theme.bgHover};
+  border-radius: 4px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  font-weight: 500;
+`
+
+const CardFoot = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid ${({ theme }) => theme.borderSoft};
+`
+
+const CardDate = styled.span`
+  font-size: 11.5px;
+  color: ${({ theme }) => theme.textDim};
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  svg { width: 13px; height: 13px; opacity: 0.6; }
+`
+
+const CardBtns = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+`
+
 const IconBtn = styled.button`
-background: transparent;
-border: 1px solid transparent;
-color: ${({ theme }) => theme.textDim};
-width: 28px;
-height: 28px;
-border-radius: 5px;
-display: flex;
-align-items: center;
-justify-content: center;
-cursor: pointer;
-transition: color 0.15s, background 0.15s, border-color 0.15s;
-&:hover { color: ${({ theme }) => theme.danger}; background: ${({ theme }) => theme.dangerDim}; border-color: rgba(241, 76, 76, 0.3); }
-&:focus-visible { outline: 1px solid ${({ theme }) => theme.accent}; }
+  background: transparent;
+  border: 1px solid transparent;
+  color: ${({ theme }) => theme.textDim};
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  svg { width: 15px; height: 15px; }
+
+  &:hover {
+    color: ${({ theme }) => theme.danger};
+    background: ${({ theme }) => theme.dangerDim};
+    border-color: rgba(217, 48, 37, 0.25);
+  }
+
+  &:focus-visible { outline: 2px solid ${({ theme }) => theme.accent}; }
+`
+
+const shimmer = keyframes`
+  0% { background-position: 120% 0; }
+  100% { background-position: -120% 0; }
 `
 
 const SkeletonCard = styled.div<{ $delay: number }>`
-height: 128px;
-border-radius: 8px;
-border: 1px solid ${({ theme }) => theme.borderSoft};
-background: linear-gradient(100deg, ${({ theme }) => theme.bgElev} 40%, ${({ theme }) => theme.bgElev2} 50%, ${({ theme }) => theme.bgElev} 60%);
-background-size: 220% 100%;
-animation: ${shimmer} 1.4s ease infinite;
-animation-delay: ${({ $delay }) => $delay}ms;
+  height: 148px;
+  border-radius: 12px;
+  border: 1px solid ${({ theme }) => theme.borderSoft};
+  background: linear-gradient(100deg,
+    ${({ theme }) => theme.bgElev} 40%,
+    ${({ theme }) => theme.bgElev2} 50%,
+    ${({ theme }) => theme.bgElev} 60%);
+  background-size: 220% 100%;
+  animation: ${shimmer} 1.4s ease infinite;
+  animation-delay: ${({ $delay }) => $delay}ms;
 `
 
 const EmptyWrap = styled.div`
-margin: 34px auto 0;
-max-width: 460px;
-text-align: center;
-padding: 50px 34px 44px;
-border: 1px dashed ${({ theme }) => theme.border};
-border-radius: 10px;
-background: rgba(255, 255, 255, 0.012);
-animation: ${cardIn} 0.4s ease backwards;
+  margin: 40px auto 0;
+  max-width: 480px;
+  text-align: center;
+  padding: 60px 40px 56px;
+  border: 1px dashed ${({ theme }) => theme.border};
+  border-radius: 14px;
+  animation: ${cardIn} 0.4s ease backwards;
 `
+
 const EmptyIcon = styled.div`
-width: 68px;
-height: 68px;
-margin: 0 auto 18px;
-border-radius: 16px;
-display: flex;
-align-items: center;
-justify-content: center;
-background: ${({ theme }) => theme.accentDim};
-color: ${({ theme }) => theme.accent};
-box-shadow: 0 0 24px ${({ theme }) => theme.accentGlowSoft};
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 20px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.accentDim};
+  color: ${({ theme }) => theme.accent};
+
+  svg { width: 32px; height: 32px; }
 `
-const EmptyTitle = styled.h2`margin: 0 0 8px; font-size: 16px; font-weight: 600;`
-const EmptyText = styled.p`margin: 0 0 20px; color: ${({ theme }) => theme.textDim}; font-size: 12px; line-height: 1.65;`
 
-const FormBody = styled.div`display: flex; flex-direction: column; gap: 10px;`
-const FieldLabel = styled.label`font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.7px; color: ${({ theme }) => theme.textDim};`
-const FieldHint = styled.p`margin: 0; font-size: 11px; line-height: 1.55; color: ${({ theme }) => theme.textDim};`
-const FieldError = styled.p`margin: 0; font-size: 11px; color: ${({ theme }) => theme.dangerHover};`
-const FormActions = styled.div`margin-top: 8px; display: flex; justify-content: flex-end; gap: 8px;`
+const EmptyTitle = styled.h2`
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
+`
 
-const ResetBody = styled.div`display: flex; flex-direction: column; gap: 12px;`
+const EmptyText = styled.p`
+  margin: 0 0 22px;
+  color: ${({ theme }) => theme.textDim};
+  font-size: 13px;
+  line-height: 1.65;
+`
+
+const FormBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+`
+
+const FieldLabel = styled.label`
+  font-size: 12px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const FieldHint = styled.p`
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const FieldError = styled.p`
+  margin: 0;
+  font-size: 12px;
+  color: ${({ theme }) => theme.danger};
+`
+
+const FormActions = styled.div`
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+`
+
+const ResetBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+`
+
 const ResetWarn = styled.div`
-display: flex;
-gap: 12px;
-align-items: flex-start;
-padding: 12px 14px;
-border: 1px solid rgba(241, 76, 76, 0.35);
-background: ${({ theme }) => theme.dangerDim};
-border-radius: 6px;
-svg { color: ${({ theme }) => theme.danger}; flex-shrink: 0; margin-top: 1px; }
-p { margin: 0; font-size: 12px; line-height: 1.6; color: ${({ theme }) => theme.text}; }
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid rgba(217, 48, 37, 0.3);
+  background: ${({ theme }) => theme.dangerDim};
+  border-radius: 8px;
+
+  svg { color: ${({ theme }) => theme.danger}; flex-shrink: 0; margin-top: 1px; width: 20px; height: 20px; }
+  p { margin: 0; font-size: 12.5px; line-height: 1.6; color: ${({ theme }) => theme.text}; }
+  b { color: ${({ theme }) => theme.dangerHover}; }
 `
-const ResetConfirmLabel = styled.label`font-size: 11px; color: ${({ theme }) => theme.textDim}; line-height: 1.5;
-b { color: ${({ theme }) => theme.text}; font-family: ${({ theme }) => theme.mono}; }`
+
+const ResetConfirmLabel = styled.label`
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+  line-height: 1.5;
+  b { color: ${({ theme }) => theme.text}; }
+`
+
+const RESET_WORD = 'RESET'
 
 function relativeTime(iso: string): string {
   const then = new Date(iso).getTime()
@@ -244,8 +421,6 @@ function relativeTime(iso: string): string {
   return fmtDate(iso)
 }
 
-const RESET_WORD = 'RESET'
-
 export function HomeView() {
   const { databases, loading, fetchDatabases, createDatabase, deleteDatabase, resetAll } = useDb()
   const { confirm } = useModal()
@@ -253,12 +428,10 @@ export function HomeView() {
   const setCurrentDb = useDbStore((s) => s.setCurrentDb)
 
   const [dbDir, setDbDir] = useState<string | null>(null)
-
   const [createOpen, setCreateOpen] = useState(false)
   const [newDbName, setNewDbName] = useState('')
   const [nameError, setNameError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
-
   const [resetOpen, setResetOpen] = useState(false)
   const [resetWord, setResetWord] = useState('')
   const [resetting, setResetting] = useState(false)
@@ -275,9 +448,7 @@ export function HomeView() {
         if (mounted) setDbDir(dir)
       })
       .catch(() => undefined)
-    return () => {
-      mounted = false
-    }
+    return () => { mounted = false }
   }, [])
 
   const totalSize = databases.reduce((acc, db) => acc + db.size, 0)
@@ -350,53 +521,50 @@ export function HomeView() {
 
   return (
     <ViewSection>
-      <HomeInner>
-        <HomeHeader>
+      <ViewInner>
+        <ViewHeader>
           <TitleBlock>
             <H1>
-              <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
-                <ellipse cx="8" cy="3.2" rx="5.6" ry="2" stroke="currentColor" strokeWidth="1.3" />
-                <path d="M2.4 3.2v9.6c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2V3.2" stroke="currentColor" strokeWidth="1.3" />
-                <path d="M2.4 8c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
+              <Database size={24} strokeWidth={1.4} />
               Bases de datos
               <CountPill>{databases.length}</CountPill>
             </H1>
-            {dbDir && <HeaderMeta title={dbDir}>{dbDir}</HeaderMeta>}
+            {dbDir && (
+              <HeaderMeta title={dbDir}>
+                <FolderOpen />
+                {dbDir}
+              </HeaderMeta>
+            )}
           </TitleBlock>
           <HeaderActions>
             <GhostIconBtn onClick={() => fetchDatabases()} title="Actualizar listado">
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <path d="M12 7a5 5 0 1 1-1.5-3.6M12 1.5V4h-2.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <RefreshCw />
               Actualizar
             </GhostIconBtn>
             <GhostIconBtn $danger onClick={openReset} title="Restablecer el programa">
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <path d="M2 7a5 5 0 1 0 1.5-3.6M2 1.5V4h2.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Restablecer
+              Eliminar todo
             </GhostIconBtn>
             <Button $variant="primary" onClick={openCreate}>
-              + Nueva base de datos
+              <Plus size={16} />
+              Nueva base de datos
             </Button>
           </HeaderActions>
-        </HomeHeader>
+        </ViewHeader>
 
         {databases.length > 0 && (
           <StatsStrip>
             <Stat>
-              <StatLabel>Bases</StatLabel>
+              <StatLabel><Database size={13} /> Bases</StatLabel>
               <StatValue>{databases.length}</StatValue>
             </Stat>
             <StatDivider />
             <Stat>
-              <StatLabel>Almacenamiento</StatLabel>
+              <StatLabel><HardDrive size={13} /> Almacenamiento</StatLabel>
               <StatValue>{fmtBytes(totalSize)}</StatValue>
             </Stat>
             <StatDivider />
             <Stat>
-              <StatLabel>Ultima actividad</StatLabel>
+              <StatLabel><Clock size={13} /> Ultima actividad</StatLabel>
               <StatValue>{lastActivity ? relativeTime(lastActivity) : '—'}</StatValue>
             </Stat>
           </StatsStrip>
@@ -413,12 +581,7 @@ export function HomeView() {
         {!loading && databases.length === 0 && (
           <EmptyWrap>
             <EmptyIcon>
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
-                <ellipse cx="12" cy="5" rx="7.5" ry="2.8" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M4.5 5v14c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V5" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M12 14.5v5M9.5 17h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
+              <Database size={32} strokeWidth={1.3} />
             </EmptyIcon>
             <EmptyTitle>No hay bases de datos</EmptyTitle>
             <EmptyText>
@@ -426,6 +589,7 @@ export function HomeView() {
               Todo se guarda localmente en tu equipo.
             </EmptyText>
             <Button $variant="primary" onClick={openCreate}>
+              <Plus size={16} />
               Crear primera base de datos
             </Button>
           </EmptyWrap>
@@ -445,38 +609,25 @@ export function HomeView() {
               >
                 <CardTop>
                   <DbIcon>
-                    <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-                      <ellipse cx="8" cy="3.2" rx="5.6" ry="2" stroke="currentColor" strokeWidth="1.3" />
-                      <path d="M2.4 3.2v9.6c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2V3.2" stroke="currentColor" strokeWidth="1.3" />
-                      <path d="M2.4 8c0 1.1 2.5 2 5.6 2s5.6-.9 5.6-2" stroke="currentColor" strokeWidth="1.3" />
-                    </svg>
+                    <Database size={20} strokeWidth={1.4} />
                   </DbIcon>
                   <CardName title={db.displayName}>{db.displayName}</CardName>
                   <SizeBadge>{fmtBytes(db.size)}</SizeBadge>
                 </CardTop>
                 <CardFoot>
-                  <CardDate title={fmtDate(db.mtime)}>{relativeTime(db.mtime)}</CardDate>
+                  <CardDate title={fmtDate(db.mtime)}>
+                    <Clock />
+                    {relativeTime(db.mtime)}
+                  </CardDate>
                   <CardBtns>
-                    <Button
-                      $variant="primary"
-                      $size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleOpen(db.name)
-                      }}
-                    >
+                    <Button $variant="primary" $size="sm" onClick={(e) => { e.stopPropagation(); handleOpen(db.name) }}>
                       Abrir
                     </Button>
                     <IconBtn
                       title="Eliminar base de datos"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        handleDelete(db.name)
-                      }}
+                      onClick={(e) => { e.stopPropagation(); handleDelete(db.name) }}
                     >
-                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                        <path d="M2 3.5h10M5.5 3.5V2.2c0-.4.3-.7.7-.7h1.6c.4 0 .7.3.7.7v1.3M3 3.5l.6 8.3c0 .4.4.7.8.7h5.2c.4 0 .8-.3.8-.7l.6-8.3" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <Trash2 />
                     </IconBtn>
                   </CardBtns>
                 </CardFoot>
@@ -484,7 +635,7 @@ export function HomeView() {
             ))}
           </DbGrid>
         )}
-      </HomeInner>
+      </ViewInner>
 
       <ModalDialog open={createOpen} title="Nueva base de datos" onClose={closeCreate}>
         <FormBody>
@@ -506,14 +657,12 @@ export function HomeView() {
             autoFocus
           />
           <FieldHint>
-            Se creara un archivo .sqlite en la carpeta de datos. Puedes usar letras, numeros,
-            espacios, guiones y puntos.
+            Se creara un archivo .sqlite en la carpeta de datos de la aplicacion.
+            Puedes usar letras, numeros, espacios, guiones y puntos.
           </FieldHint>
           {nameError && <FieldError>{nameError}</FieldError>}
           <FormActions>
-            <Button $variant="ghost" onClick={closeCreate}>
-              Cancelar
-            </Button>
+            <Button $variant="ghost" onClick={closeCreate}>Cancelar</Button>
             <Button $variant="primary" onClick={handleCreate} disabled={creating || !newDbName.trim()}>
               {creating ? 'Creando...' : 'Crear'}
             </Button>
@@ -524,11 +673,7 @@ export function HomeView() {
       <ModalDialog open={resetOpen} title="Restablecer programa" onClose={closeReset}>
         <ResetBody>
           <ResetWarn>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 3L2.5 20h19L12 3z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M12 9.5v5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              <circle cx="12" cy="17.2" r="1" fill="currentColor" />
-            </svg>
+            <AlertTriangle />
             <p>
               Esta accion eliminara <b>todas</b> las bases de datos del programa y dejara la
               aplicacion completamente de cero. Los datos no se pueden recuperar.
@@ -550,9 +695,7 @@ export function HomeView() {
             autoFocus
           />
           <FormActions>
-            <Button $variant="ghost" onClick={closeReset}>
-              Cancelar
-            </Button>
+            <Button $variant="ghost" onClick={closeReset}>Cancelar</Button>
             <Button $variant="danger" onClick={handleReset} disabled={!resetConfirmed || resetting}>
               {resetting ? 'Eliminando...' : 'Eliminar todo'}
             </Button>

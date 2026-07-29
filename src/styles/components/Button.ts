@@ -6,60 +6,103 @@ interface ButtonProps {
 }
 
 export const Button = styled.button<ButtonProps>`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   background: ${({ theme }) => theme.bgElev2};
   color: ${({ theme }) => theme.text};
   border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 4px;
-  padding: 6px 12px;
-  cursor: pointer;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.4;
   white-space: nowrap;
-  transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.05s;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease, transform 0.1s ease;
 
-  &:hover { border-color: ${({ theme }) => theme.accent}; }
-  &:active { transform: translateY(1px); }
-  &:focus-visible { outline: 1px solid ${({ theme }) => theme.accent}; outline-offset: 1px; }
-  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.bgHover};
+    border-color: ${({ theme }) => theme.accent};
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 
   ${({ $variant, theme }) =>
-    $variant === 'primary' && css`
+    $variant === 'primary' &&
+    css`
       background: ${theme.accent};
-      color: #fff;
       border-color: ${theme.accent};
-      &:hover { background: ${theme.accentHover}; border-color: ${theme.accentHover}; }
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+
+      &:hover:not(:disabled) {
+        background: ${theme.accentHover};
+        border-color: ${theme.accentHover};
+        box-shadow: 0 3px 10px ${theme.accentGlow};
+      }
     `}
 
   ${({ $variant, theme }) =>
-    $variant === 'danger' && css`
+    $variant === 'danger' &&
+    css`
       background: transparent;
-      color: ${theme.danger};
       border-color: ${theme.danger};
-      &:hover { background: ${theme.danger}; color: #fff; }
+      color: ${theme.danger};
+
+      &:hover:not(:disabled) {
+        background: ${theme.danger};
+        border-color: ${theme.danger};
+        color: #ffffff;
+        box-shadow: 0 3px 10px ${theme.dangerDim};
+      }
     `}
 
-  ${({ $variant }) =>
-    $variant === 'ghost' && css`
+  ${({ $variant, theme }) =>
+    $variant === 'ghost' &&
+    css`
       background: transparent;
+      border-color: transparent;
+      color: ${theme.textDim};
+
+      &:hover:not(:disabled) {
+        background: ${({ theme }) => theme.bgHover};
+        border-color: transparent;
+        color: ${({ theme }) => theme.text};
+      }
     `}
 
   ${({ $size }) =>
-    $size === 'sm' && css`
-      padding: 3px 9px;
-      font-size: 11px;
+    $size === 'sm' &&
+    css`
+      gap: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+
+      svg {
+        width: 13px;
+        height: 13px;
+      }
     `}
-`
-
-export const BtnLink = styled.button`
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.accent};
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
-  transition: color 0.15s, background 0.15s;
-
-  &:hover {
-    color: ${({ theme }) => theme.accentHover};
-    background: ${({ theme }) => theme.accentDim};
-  }
 `

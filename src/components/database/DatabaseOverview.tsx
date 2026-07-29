@@ -1,29 +1,22 @@
-import { useCallback } from 'react'
+import { useEffect } from 'react'
 import styled from 'styled-components'
-import { Button } from '@/styles/components/Button'
+import { Table2, Eye, Plus } from 'lucide-react'
+import { useTableStore } from '@/stores/tableStore'
+import { useTable } from '@/hooks/useTable'
 import { useModal } from '@/hooks/useModal'
-import type { TableInfo } from '@/types/table'
+import { Button } from '@/styles/components/Button'
 
-const Scroll = styled.div`
+const PaneEl = styled.div`
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow: auto;
   min-height: 0;
-  padding: 28px 24px 44px;
-  overscroll-behavior: contain;
-  background:
-    radial-gradient(820px 300px at 50% -120px, rgba(78, 161, 243, 0.075), transparent 70%),
-    linear-gradient(rgba(255, 255, 255, 0.016) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.016) 1px, transparent 1px);
-  background-size: auto, 28px 28px, 28px 28px;
+  min-width: 0;
+  padding: 28px 32px;
+  overflow-y: auto;
 `
 
-const Wrapper = styled.div`
-  max-width: 680px;
-  margin: 0 auto;
-  width: 100%;
-`
-
-const Header = styled.div`
+const PaneHeader = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,42 +24,11 @@ const Header = styled.div`
   margin-bottom: 24px;
 `
 
-const TitleGroup = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-`
-
-const H1 = styled.h1`
+const Title = styled.h2`
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-`
-
-const DbName = styled.span`
-  font-family: ${({ theme }) => theme.mono};
-`
-
-const CountBadge = styled.span`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 11px;
+  font-size: 18px;
   font-weight: 600;
-  color: ${({ theme }) => theme.accent};
-  background: ${({ theme }) => theme.accentDim};
-  border: 1px solid rgba(78, 161, 243, 0.3);
-  border-radius: 10px;
-  padding: 2px 9px;
-`
-
-const Subtitle = styled.p`
-  margin: 0;
-  font-size: 11px;
-  color: ${({ theme }) => theme.textDim};
+  color: ${({ theme }) => theme.text};
 `
 
 const TableList = styled.div`
@@ -79,157 +41,147 @@ const TableRow = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: ${({ theme }) => theme.bgElev};
   border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: all 0.15s ease;
 
   &:hover {
-    border-color: rgba(78, 161, 243, 0.4);
-    background: ${({ theme }) => theme.bgElev2};
+    border-color: ${({ theme }) => theme.accent};
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   }
 `
 
-const TName = styled.span`
+const TableIcon = styled.div`
+  display: flex;
+  color: ${({ theme }) => theme.accent};
+`
+
+const TableInfo = styled.div`
   flex: 1;
-  font-family: ${({ theme }) => theme.mono};
+  min-width: 0;
+`
+
+const TableName = styled.div`
+  font-weight: 600;
   font-size: 13px;
-  font-weight: 500;
+  color: ${({ theme }) => theme.text};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 `
 
-const TInfo = styled.span`
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 10px;
+const TableMeta = styled.div`
+  font-size: 11.5px;
   color: ${({ theme }) => theme.textDim};
-  white-space: nowrap;
-  flex-shrink: 0;
+  margin-top: 2px;
 `
 
-const Actions = styled.div`
+const TableActions = styled.div`
   display: flex;
   gap: 6px;
   flex-shrink: 0;
 `
 
-const DeleteBtn = styled.button`
-  background: transparent;
-  border: none;
-  color: ${({ theme }) => theme.danger};
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  padding: 4px 6px;
-  border-radius: 4px;
-  opacity: 0;
-  transition: opacity 0.12s, background 0.12s;
+const Empty = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 60px 20px;
+  color: ${({ theme }) => theme.textDim};
+  text-align: center;
+`
 
-  ${TableRow}:hover & {
-    opacity: 0.7;
-  }
-  &:hover {
-    opacity: 1 !important;
-    background: ${({ theme }) => theme.dangerDim};
-  }
+const EmptyTitle = styled.h3`
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
 `
 
 const EmptyText = styled.p`
-  text-align: center;
-  color: ${({ theme }) => theme.textDim};
-  padding: 40px 20px;
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 340px;
 `
 
-interface Props {
-  dbName: string
-  tables: TableInfo[]
-  onOpenTable: (name: string) => void
-  onDeleteTable: (name: string) => void
-  onCreateTable: () => void
-}
-
-export function DatabaseOverview({ dbName, tables, onOpenTable, onDeleteTable, onCreateTable }: Props) {
+export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNewTable: () => void }) {
+  const { tables, loading, fetchTables, setCurrentTable, dropTable } = useTable()
   const { confirm, closeModal } = useModal()
+  const currentTable = useTableStore((s) => s.currentTable)
 
-  const handleDelete = useCallback(
-    (name: string) => {
-      confirm(
-        'Eliminar tabla',
-        `Seguro que deseas eliminar la tabla <b>${name}</b> y todos sus registros?`,
-        async () => {
-          await onDeleteTable(name)
-          closeModal()
-        }
-      )
-    },
-    [confirm, closeModal, onDeleteTable]
-  )
+  useEffect(() => {
+    if (dbName) fetchTables(dbName)
+  }, [dbName, fetchTables])
 
-  const handleDoubleClick = useCallback(
-    (name: string) => {
-      onOpenTable(name)
-    },
-    [onOpenTable]
-  )
+  const handleDropTable = (tableName: string) => {
+    confirm(
+      'Eliminar tabla',
+      'Seguro que deseas eliminar la tabla <b>' + tableName + '</b> y todos sus registros?',
+      async () => {
+        await dropTable(dbName, tableName)
+        closeModal()
+      }
+    )
+  }
 
   return (
-    <Scroll>
-      <Wrapper>
-        <Header>
-          <TitleGroup>
-            <H1>
-              <DbName title={dbName}>{dbName}</DbName>
-              <CountBadge>{tables.length}</CountBadge>
-            </H1>
-            <Subtitle>
-              {tables.length === 1 ? '1 tabla' : `${tables.length} tablas`}
-              {' '}en la base de datos
-            </Subtitle>
-          </TitleGroup>
-          <Button $variant="primary" onClick={onCreateTable}>
-            + Nueva tabla
-          </Button>
-        </Header>
+    <PaneEl>
+      <PaneHeader>
+        <Title>Tablas en la base de datos</Title>
+        <Button $variant="primary" $size="sm" onClick={onNewTable}>
+          <Plus size={14} />
+          Nueva tabla
+        </Button>
+      </PaneHeader>
 
-        {tables.length === 0 ? (
-          <EmptyText>No hay tablas en esta base de datos.</EmptyText>
-        ) : (
-          <TableList>
-            {tables.map((t) => (
-              <TableRow
-                key={t.name}
-                title={`Haz doble clic para abrir "${t.name}"`}
-                onDoubleClick={() => handleDoubleClick(t.name)}
-              >
-                <TName>{t.name}</TName>
-                <TInfo>
-                  {t.columns.length} col{t.columns.length !== 1 ? 's' : ''} · {t.rowCount} reg
-                  {t.rowCount !== 1 ? 's' : ''}
-                </TInfo>
-                <Actions>
-                  <Button $size="sm" onClick={() => onOpenTable(t.name)}>
-                    Ver
-                  </Button>
-                  <DeleteBtn
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleDelete(t.name)
-                    }}
-                    title="Eliminar tabla"
-                  >
-                    ×
-                  </DeleteBtn>
-                </Actions>
-              </TableRow>
-            ))}
-          </TableList>
-        )}
-      </Wrapper>
-    </Scroll>
+      {tables.length === 0 && !loading && (
+        <Empty>
+          <Table2 size={40} strokeWidth={1.2} />
+          <div>
+            <EmptyTitle>Sin tablas</EmptyTitle>
+            <EmptyText>
+              Esta base de datos no tiene tablas todavia. Crea tu primera tabla para empezar a organizar datos.
+            </EmptyText>
+          </div>
+          <Button $variant="primary" onClick={onNewTable}>
+            <Plus size={15} />
+            Crear primera tabla
+          </Button>
+        </Empty>
+      )}
+
+      {tables.length > 0 && (
+        <TableList>
+          {tables.map((t) => (
+            <TableRow key={t.name} onClick={() => setCurrentTable(t.name)}>
+              <TableIcon>
+                <Table2 size={20} strokeWidth={1.5} />
+              </TableIcon>
+              <TableInfo>
+                <TableName>{t.name}</TableName>
+                <TableMeta>
+                  {t.columns.length} {t.columns.length === 1 ? 'columna' : 'columnas'} · {t.rowCount} {t.rowCount === 1 ? 'registro' : 'registros'}
+                </TableMeta>
+              </TableInfo>
+              <TableActions>
+                <Button $variant="primary" $size="sm" onClick={(e) => { e.stopPropagation(); setCurrentTable(t.name) }}>
+                  <Eye size={13} />
+                  Abrir
+                </Button>
+                <Button $variant="danger" $size="sm" onClick={(e) => { e.stopPropagation(); handleDropTable(t.name) }}>
+                  Eliminar
+                </Button>
+              </TableActions>
+            </TableRow>
+          ))}
+        </TableList>
+      )}
+    </PaneEl>
   )
 }

@@ -1,36 +1,49 @@
-import styled from 'styled-components'
+import styled, { css } from 'styled-components'
 
-export const Badge = styled.span<{ $complete?: boolean }>`
-  display: inline-block;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 3px;
-  padding: 1px 6px;
-  font-size: 10px;
-  font-family: ${({ theme }) => theme.mono};
-  color: ${({ theme, $complete }) => ($complete ? theme.ok : theme.textDim)};
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+type BadgeVariant = 'default' | 'accent' | 'danger'
 
-  ${({ $complete, theme }) =>
-    $complete &&
-    `
-    border-color: rgba(78, 201, 176, 0.4);
-    background: rgba(78, 201, 176, 0.08);
-  `}
-`
+interface BadgeProps {
+  $variant?: BadgeVariant
+}
 
-export const Muted = styled.span`
-  color: ${({ theme }) => theme.textDim};
-`
-
-export const VisuallyHidden = styled.span`
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
+export const Badge = styled.span<BadgeProps>`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.2px;
   white-space: nowrap;
-  border: 0;
+  flex-shrink: 0;
+  user-select: none;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+  ${({ $variant = 'default', theme }) => {
+    const palette = {
+      default: {
+        background: theme.bgHover,
+        color: theme.textDim,
+        borderColor: theme.borderSoft
+      },
+      accent: {
+        background: theme.accentDim,
+        color: theme.accent,
+        borderColor: theme.accent
+      },
+      danger: {
+        background: theme.dangerDim,
+        color: theme.danger,
+        borderColor: theme.danger
+      }
+    }[$variant]
+    return css`
+      background: ${palette.background};
+      color: ${palette.color};
+      border-color: ${palette.borderColor};
+    `
+  }}
 `
