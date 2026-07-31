@@ -19,14 +19,8 @@ const Center = styled.div`
 `
 
 const displayPop = keyframes`
-  from {
-    opacity: 0.35;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0.35; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 `
 
 const CountDisplay = styled.div`
@@ -52,7 +46,6 @@ const Stepper = styled.div`
   border-radius: 8px;
   overflow: hidden;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
   &:focus-within {
     border-color: ${({ theme }) => theme.accent};
     box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim};
@@ -69,27 +62,22 @@ const StepButton = styled.button`
   color: ${({ theme }) => theme.textDim};
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
-
   svg {
     width: 17px;
     height: 17px;
   }
-
   &:hover:not(:disabled) {
     background: ${({ theme }) => theme.bgHover};
     color: ${({ theme }) => theme.accent};
   }
-
   &:active:not(:disabled) {
     background: ${({ theme }) => theme.accentDim};
     color: ${({ theme }) => theme.accent};
   }
-
   &:disabled {
     opacity: 0.35;
     cursor: not-allowed;
   }
-
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.accent};
     outline-offset: -2px;
@@ -112,7 +100,6 @@ const CountInput = styled.input`
   font-weight: 600;
   text-align: center;
   user-select: text;
-
   &:focus {
     outline: none;
   }
@@ -127,10 +114,12 @@ const Hint = styled.p`
 
 export function StepCount({
   value,
-  onChange
+  onChange,
+  onNext
 }: {
   value: number
   onChange: (v: number) => void
+  onNext: () => void
 }) {
   const [draft, setDraft] = useState<string>(() =>
     value >= MIN_COLUMNS ? String(value) : ''
@@ -147,7 +136,6 @@ export function StepCount({
   const step = (delta: number) => {
     commit(value + delta)
   }
-
   stepRef.current = step
 
   useEffect(() => {
@@ -207,7 +195,8 @@ export function StepCount({
       e.preventDefault()
       step(-1)
     } else if (e.key === 'Enter') {
-      inputRef.current?.blur()
+      e.preventDefault()
+      onNext()
     }
   }
 
@@ -255,7 +244,8 @@ export function StepCount({
           </StepButton>
         </Stepper>
         <Hint>
-          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}
+          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}.
+          Presiona <Kbd>Enter</Kbd> para continuar
         </Hint>
       </Center>
     </BuilderCard>

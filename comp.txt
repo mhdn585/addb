@@ -1,0 +1,105 @@
+
+> gestor-db@2.0.0 dev
+> electron-vite dev
+
+vite v5.4.21 building SSR bundle for development...
+transforming...
+✓ 11 modules transformed.
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /home/mhdn/programacion/gestor-db/electron/ipc/sqlite/validation.ts is dynamically imported by /home/mhdn/programacion/gestor-db/electron/ipc/schema/meta.ts but also statically imported by /home/mhdn/programacion/gestor-db/electron/ipc/handlers/db.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/inventory.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/table.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/sqlite/connection.ts, dynamic import will not move module into another chunk.
+
+[plugin:vite:reporter] [plugin vite:reporter] 
+(!) /home/mhdn/programacion/gestor-db/electron/ipc/sqlite/connection.ts is dynamically imported by /home/mhdn/programacion/gestor-db/electron/ipc/handlers/inventory.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/record.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/record.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/record.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/record.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/table.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/table.handlers.ts, /home/mhdn/programacion/gestor-db/electron/ipc/handlers/table.handlers.ts but also statically imported by /home/mhdn/programacion/gestor-db/electron/ipc/handlers/db.handlers.ts, /home/mhdn/programacion/gestor-db/electron/main.ts, dynamic import will not move module into another chunk.
+
+rendering chunks...
+out/main/index.js  23.51 kB
+✓ built in 273ms
+
+build the electron main process successfully
+
+-----
+
+vite v5.4.21 building SSR bundle for development...
+transforming...
+✓ 1 modules transformed.
+rendering chunks...
+out/preload/index.js  1.35 kB
+✓ built in 16ms
+
+build the electron preload files successfully
+
+-----
+
+dev server running for the electron renderer process at:
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+
+start electron app...
+
+libva error: /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so init failed
+3:15:52 p. m. [vite] Internal server error: Failed to resolve import "@/hooks/useEnterNavigation" from "src/components/common/RecordForm.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/mhdn/programacion/gestor-db/src/components/common/RecordForm.tsx:7:31
+  22 |  import { clientValidate } from "@/utils/validation";
+  23 |  import { COLUMN_TYPES } from "@/utils/constants";
+  24 |  import { focusNextField } from "@/hooks/useEnterNavigation";
+     |                                  ^
+  25 |  const Form = styled.form`
+  26 |    display: flex;
+      at TransformPluginContext._formatError (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49258:41)
+      at TransformPluginContext.error (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49253:16)
+      at normalizeUrl (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64307:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64439:39
+      at async Promise.all (index 9)
+      at async TransformPluginContext.transform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64366:7)
+      at async PluginContainer.transform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49099:18)
+      at async loadAndTransform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51978:27)
+3:15:52 p. m. [vite] Pre-transform error: Failed to resolve import "@/hooks/useEnterNavigation" from "src/components/common/RecordForm.tsx". Does the file exist?
+3:15:52 p. m. [vite] Pre-transform error: Transform failed with 1 error:
+/home/mhdn/programacion/gestor-db/src/stores/inventoryStore.ts:511:19: ERROR: Expected ">" but found "size"
+3:15:52 p. m. [vite] Internal server error: Failed to resolve import "@/hooks/useEnterNavigation" from "src/components/builder/StepColumns.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /home/mhdn/programacion/gestor-db/src/components/builder/StepColumns.tsx:7:31
+  22 |  import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from "./BuilderStyles";
+  23 |  import { COLUMN_TYPES, IDENT_RE } from "@/utils/constants";
+  24 |  import { focusNextField } from "@/hooks/useEnterNavigation";
+     |                                  ^
+  25 |  const rowIn = keyframes`
+  26 |    from { opacity: 0; transform: translateY(6px); }
+      at TransformPluginContext._formatError (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49258:41)
+      at TransformPluginContext.error (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49253:16)
+      at normalizeUrl (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64307:23)
+      at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+      at async file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64439:39
+      at async Promise.all (index 9)
+      at async TransformPluginContext.transform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:64366:7)
+      at async PluginContainer.transform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:49099:18)
+      at async loadAndTransform (file:///home/mhdn/programacion/gestor-db/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51978:27)
+3:15:52 p. m. [vite] Pre-transform error: Failed to resolve import "@/hooks/useEnterNavigation" from "src/components/builder/StepColumns.tsx". Does the file exist?
+3:15:52 p. m. [vite] Pre-transform error: Transform failed with 1 error:
+/home/mhdn/programacion/gestor-db/src/stores/inventoryStore.ts:511:19: ERROR: Expected ">" but found "size"
+3:15:52 p. m. [vite] Internal server error: Transform failed with 1 error:
+/home/mhdn/programacion/gestor-db/src/stores/inventoryStore.ts:511:19: ERROR: Expected ">" but found "size"
+  Plugin: vite:esbuild
+  File: /home/mhdn/programacion/gestor-db/src/stores/inventoryStore.ts:511:19
+  
+  Expected ">" but found "size"
+  509|        <HeadRow>
+  510|          <HeadIcon>
+  511|            <Package size={22} strokeWidth={1.6} />
+     |                     ^
+  512|          </HeadIcon>
+  513|          <HeadText>
+  
+      at failureErrorWithLog (/home/mhdn/programacion/gestor-db/node_modules/esbuild/lib/main.js:1472:15)
+      at /home/mhdn/programacion/gestor-db/node_modules/esbuild/lib/main.js:755:50
+      at responseCallbacks.<computed> (/home/mhdn/programacion/gestor-db/node_modules/esbuild/lib/main.js:622:9)
+      at handleIncomingPacket (/home/mhdn/programacion/gestor-db/node_modules/esbuild/lib/main.js:677:12)
+      at Socket.readFromStdout (/home/mhdn/programacion/gestor-db/node_modules/esbuild/lib/main.js:600:7)
+      at Socket.emit (node:events:519:28)
+      at addChunk (node:internal/streams/readable:561:12)
+      at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+      at Readable.push (node:internal/streams/readable:392:5)
+      at Pipe.onStreamRead (node:internal/stream_base_commons:189:23)

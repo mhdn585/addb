@@ -1,64 +1,379 @@
 rol {
 
-eres un programador web senior en react + types experto en el desarrollo de aplicaciones y software de escritorio con electron, eres
-experto en el desarrollo de administradores de bases de datos, software administradivo y de gestion empresarial.
-
-eres experto en bases de datos sql y sqlite3, eres un programador que genera un codigo de super alta calidad, generas un codigo
-estable, escalable, funcional y sin errores de logica.
+eres un programador senior en react + typescript experto en el desarrollo de aplicaciones de escritorio con electron, eres experto
+en el desarrollo de administradores de bases de datos con sqlite, eres experto en el desarrollo de software administrativo,
+empresarial y corporativo
 
 }
 
 contexto {
 
-El proyecto que has compartido es una **aplicación de escritorio robusta y moderna diseñada para la gestión local de bases de datos SQLite**, desarrollada bajo un stack tecnológico compuesto por **Electron, React, TypeScript, Vite (electron-vite) y Styled Components**. En términos generales, el software funciona como un "SGBD (Sistema Gestor de Bases de Datos) de escritorio" orientado a usuarios que necesitan crear, manipular y organizar datos de forma local, offline y segura, sin depender de servidores remotos. La arquitectura del proyecto sigue las mejores prácticas de seguridad de Electron, separando claramente el **Proceso Principal** (que maneja el sistema de archivos, la configuración nativa y las operaciones críticas de SQLite) del **Proceso de Renderizado** (la interfaz gráfica en React), comunicándose de manera segura a través de un puente IPC (`preload.ts`) que expone una API controlada (`window.api`) mediante `contextBridge`, garantizando el aislamiento de contexto (`contextIsolation: true`).
-
-En el **backend (Proceso Principal de Electron)**, la joya de la corona es la implementación de la lógica de base de datos ubicada en `electron/ipc/`. Dado que SQLite es conocido por su tipado dinámico y flexible, los desarrolladores implementaron una solución elegante y estricta: el uso de una tabla interna llamada `_meta`. Esta tabla actúa como un diccionario de datos que registra el esquema de cada tabla creada por el usuario (nombres de columnas, tipos de datos esperados como INTEGER, REAL, TEXT, BOOLEAN o LIBRE, y su orden). Antes de ejecutar cualquier operación de inserción o actualización (`record.handlers.ts`), el sistema cruza los datos entrantes con esta metainformación y los valida rigurosamente, previniendo errores de tipo y asegurando la integridad de la información. Además, el sistema maneja el ciclo de vida completo de los archivos `.sqlite` (crear, listar, eliminar y resetear), aplicando validaciones de seguridad en los nombres de los archivos para evitar inyecciones de rutas o el uso de nombres reservados del sistema operativo.
-
-En el **frontend (Proceso de Renderizado)**, la aplicación utiliza **React** junto con **Zustand** para la gestión del estado global, dividiendo la lógica en stores altamente cohesivos (`dbStore`, `tableStore`, `uiStore`, `builderStore`, `toastStore`). La interfaz se divide en dos vistas principales: la **HomeView**, que actúa como un dashboard mostrando las bases de datos existentes en el disco local con sus respectivos metadatos (tamaño, última modificación) y opciones para crear o eliminar; y la **DatabaseView**, que es el espacio de trabajo principal. Este workspace cuenta con un panel lateral (Sidebar) redimensionable mediante arrastre que lista las tablas, y un área principal que cambia dinámicamente entre un resumen de la base de datos, un visor de tablas tipo hoja de cálculo (`TableViewer`) y un asistente de creación de tablas (`TableBuilder`).
-
-La **Experiencia de Usuario (UX) y el diseño** están muy cuidados, apoyados por **Styled Components** y un sistema de temas (Claro/Oscuro) que se sincroniza con el tema nativo del sistema operativo o se controla desde la barra superior (`Topbar`). El `TableViewer` ofrece una experiencia similar a Excel o Airtable, permitiendo la **edición inline** de las celdas con doble clic, validación en tiempo real según el tipo de dato, y atajos de teclado nativos (como `F2` para editar, `Supr` para eliminar y `Escape` para cancelar). Para la creación de tablas, se diseñó un asistente de 3 pasos (`TableBuilder`) que guía al usuario secuencialmente: definir el nombre, elegir la cantidad de columnas y configurar los nombres y tipos de cada campo. 
-
-Finalmente, el proyecto destaca por su **atención al detalle en las interacciones críticas y el feedback al usuario**. Se implementaron salvaguardas para acciones destructivas; por ejemplo, para eliminar todas las bases de datos y reiniciar la aplicación, el usuario no solo debe confirmar en un modal, sino que debe escribir la palabra "RESET", una práctica común en herramientas de administración de alto nivel. Asimismo, el sistema de notificaciones (`Toast`) y los modales de confirmación (`Modal`) proporcionan un feedback claro ante errores o acciones irreversibles. En resumen, es un proyecto de ingeniería de software muy bien estructurado, que demuestra un profundo entendimiento de la comunicación entre procesos en Electron, la validación estricta de datos en SQLite, y el diseño de interfaces de usuario reactivas, seguras y agradables para el manejo de datos locales.
+Este proyecto es una aplicación de escritorio llamada **gestor-db**, construida con **Electron + React + TypeScript + Vite/electron-vite**, pensada como un administrador local de bases de datos **SQLite** orientado a negocios o usuarios que necesitan organizar información sin depender de servidores externos; su arquitectura separa claramente tres capas: el proceso principal de Electron, ubicado en `electron/main.ts`, que crea la ventana, inicializa el directorio de bases de datos y registra todos los handlers IPC; el preload, en `electron/preload.ts`, que expone una API segura al renderer mediante `contextBridge` con `contextIsolation` activo, `nodeIntegration` desactivado y una superficie controlada de métodos como `db.list`, `db.create`, `db.remove`, `db.reset`, `table.list`, `table.create`, `table.drop`, `record.select`, `record.insert`, `record.update`, `record.remove` e `inventory.create`; y el renderer, dentro de `src/`, que contiene toda la interfaz React con componentes, hooks, stores, servicios, estilos y utilidades. La aplicación permite crear, listar, abrir y eliminar bases de datos SQLite almacenadas en el directorio de datos de usuario, específicamente en una carpeta `databases` obtenida con `app.getPath('userData')`, y cada base de datos puede contener múltiples tablas creadas por el usuario mediante dos flujos principales: un constructor de tablas personalizadas por pasos, llamado “Registro”, y un constructor rápido de inventario con esquema fijo, llamado “Inventario”. El backend interno usa el paquete `sqlite3` en el proceso principal, con helpers en `electron/ipc/sqlite/queries.ts` para abrir conexiones, ejecutar sentencias, consultar filas y cerrar bases de datos, siempre usando consultas parametrizadas para valores y una función `escapeIdent` para escapar identificadores como nombres de tablas y columnas, lo cual reduce riesgos de inyección SQL; además existe una tabla interna llamada `_meta`, definida en `electron/ipc/schema/meta.ts`, que guarda metadatos sobre las columnas de cada tabla, incluyendo nombre, tipo lógico y orden, permitiendo que la aplicación maneje tipos amigables como `INTEGER`, `REAL`, `TEXT`, `BOOLEAN` y `LIBRE`, aunque internamente SQLite use `INTEGER`, `REAL`, `TEXT`, `INTEGER` para booleanos y `BLOB` para tipo libre. El sistema de creación de tablas personalizadas está implementado en el renderer con `TableBuilder.tsx`, `StepName.tsx`, `StepCount.tsx` y `StepColumns.tsx`, apoyado por `builderStore.ts`, y guía al usuario por tres pasos: primero escribir el nombre de la tabla, luego definir cuántas columnas tendrá, con un control numérico entre 1 y 200, y finalmente asignar nombre y tipo a cada columna; la validación de nombres usa la expresión regular `IDENT_RE`, que exige comenzar con letra o guion bajo y continuar solo con letras, números o guion bajo, evitando identificadores inválidos, y también se detectan nombres duplicados en columnas antes de enviar la creación al proceso principal. El flujo de inventario, implementado en `InventoryBuilder.tsx`, `inventoryStore.ts`, `useInventory.ts` y `electron/ipc/handlers/inventory.handlers.ts`, crea una tabla con estructura fija compuesta por `id` como clave primaria autoincremental, `producto` como texto y `unidades` como entero, permitiendo cargar muchos productos de una sola vez; este módulo normaliza y valida los items en el backend, rechazando listas vacías, nombres de producto vacíos, nombres demasiado largos, unidades no enteras o negativas, y además impone límites como máximo 10,000 productos y 500 caracteres por nombre, mientras que en el frontend ofrece una experiencia de edición en filas con foco automático, navegación con Enter entre producto y unidades, conteo total de productos y unidades, indicadores visuales de error y bloqueo del botón de crear hasta que el borrador sea válido. La capa de datos del renderer usa **Zustand** como gestor de estado global, con stores especializados: `dbStore.ts` para bases de datos, `tableStore.ts` para tablas, columnas, filas y selección de registros, `builderStore.ts` para el asistente de tablas, `inventoryStore.ts` para el borrador de inventario, `uiStore.ts` para vista actual, panel actual, ancho de sidebar, menú de tabla y modales, y `toastStore.ts` para notificaciones temporales; estos stores no hablan directamente con Electron, sino que usan `src/services/api.ts`, que simplemente expone `window.api`, manteniendo una separación limpia entre interfaz y puente IPC. Los hooks como `useDb.ts`, `useTable.ts`, `useInventory.ts`, `useToast.ts`, `useModal.ts`, `useKeyboard.ts` y `useResize.ts` encapsulan lógica reutilizable y agregan manejo de errores, notificaciones, deduplicación de mensajes de error, atajos de teclado y comportamiento de redimensionamiento del sidebar; por ejemplo, `useKeyboard` permite cerrar menús y modales con Escape, editar un registro seleccionado con F2 y eliminarlo con Delete, mientras que `useResize` permite arrastrar el borde del sidebar para cambiar su ancho, aunque hay un detalle importante: `uiStore.setSidebarWidth` limita el ancho entre 180 y 420 píxeles, pero `Sidebar.tsx` considera colapsado cuando el ancho es menor o igual a 72, por lo que con esa lógica actual el sidebar nunca llega realmente a colapsarse porque el clamp impide bajar a 52. La interfaz está organizada en vistas principales: `HomeView.tsx`, que muestra el listado de bases de datos con tarjetas, tamaño, fecha relativa, estadísticas globales, botón para crear nueva base de datos, botón para actualizar y opción de restablecer el programa eliminando todas las bases; y `DatabaseView.tsx`, que muestra el interior de una base de datos seleccionada con sidebar de tablas, panel central y diferentes paneles según el estado, como overview de tablas, estado vacío, visor de tabla, constructor de tablas, selector de tipo de tabla o constructor de inventario. El visor de tabla, en `TableViewer.tsx`, implementa listado de registros, selección de fila, edición inline de celdas con doble clic, validación cliente antes de guardar, inserción y edición mediante formulario modal en `RecordForm.tsx`, eliminación confirmada con modal, menú contextual con opciones de modificar registro, eliminar registro y eliminar tabla, barra de carga superior y manejo de celdas vacías; la validación de valores se hace tanto en frontend con `src/utils/validation.ts` como en backend con `electron/ipc/sqlite/validation.ts`, donde cada tipo tiene reglas específicas: enteros deben coincidir con un patrón numérico sin decimales, flotantes deben tener formato numérico opcionalmente decimal, texto se convierte a string, booleanos aceptan valores como true, false, 1, 0, verdadero o falso, y el tipo libre acepta cualquier valor. El manejo de bases de datos en el proceso principal, en `db.handlers.ts`, lista archivos `.sqlite` o `.db` del directorio local, crea nuevas bases validando nombres y creando la tabla `_meta`, elimina bases existentes y permite un reset completo que borra todos los archivos de base de datos; la validación de nombres de base de datos en `validation.ts` normaliza NFC, recorta espacios, rechaza nombres vacíos, limita a 200 bytes UTF-8, prohíbe caracteres problemáticos para sistemas de archivos, separadores de ruta, nombres reservados de Windows como CON, PRN, AUX, NUL, COM1-9 y LPT1-9, y evita nombres terminados en punto o espacio, aunque existe una posible falla en la constante `ONLY_DOTS_RE`, definida como `/^.+$/`, que en realidad acepta cualquier string no vacío en lugar de rechazar nombres compuestos solo por puntos, por lo que probablemente debería ser algo como `/^\.+$/` si la intención era bloquear nombres como `.` o `...`. El sistema visual usa **styled-components** con temas claro y oscuro definidos en `src/styles/theme.ts`, componentes estilizados reutilizables en `src/styles/components/`, animaciones sutiles, badges, botones, inputs, tarjetas, toasts, modales, breadcrumbs y una estética general inspirada en herramientas profesionales de gestión de datos; hay soporte para cambiar tema desde el Topbar, pero en el estado actual del código el cambio de tema en el renderer es local con `useState` en `App.tsx` y no parece invocar al IPC `theme:set` ni sincronizarse con `nativeTheme`, aunque sí existen handlers de tema en `theme.handlers.ts` preparados para cambiar `nativeTheme.themeSource` y el color de fondo de la ventana. En cuanto a seguridad y robustez, el proyecto tiene buenas prácticas como aislamiento de contexto, exposición mínima de API, validación de identificadores, uso de parámetros en SQL, escape de identificadores, transacciones para inserción masiva de inventario, cierre de bases de datos en bloques `finally`, control de concurrencia con tokens en stores para evitar respuestas obsoletas, límites de tamaño para listas de inventario y confirmaciones modales para acciones destructivas; sin embargo, también presenta áreas de mejora o posibles bugs: el colapso del sidebar no funciona por el conflicto entre el clamp de ancho y el umbral de colapsado, la regex `ONLY_DOTS_RE` parece incorrecta, la validación de `REAL` usa `/^-?\d+(.\d+)?$/` donde el punto no está escapado y por tanto acepta cualquier carácter en ese grupo, el objeto `handlers` pasado a `useKeyboard` puede regenerarse en cada render y provocar re-suscripciones innecesarias, `App.tsx` no persiste ni sincroniza el tema con el proceso principal, `uiStores.ts` aparece vacío, y algunos flujos de navegación podrían depender implícitamente del orden de actualización de stores, por ejemplo al crear una tabla y luego cambiar de panel. En conjunto, el proyecto es una aplicación de escritorio bastante completa para gestionar bases de datos SQLite locales, con una arquitectura clara entre proceso principal y renderer, un puente IPC seguro, validación en múltiples capas, estado global modular, constructores guiados para tablas personalizadas e inventarios rápidos, interfaz pulida con temas, notificaciones, atajos y confirmaciones, y una base sólida para seguir evolucionando, siempre que se corrijan esos detalles menores de validación, sincronización de tema y comportamiento del sidebar.
 
 }
 
 tarea {
 
-el programa tiene los siguientes errores y quiero que los soluciones:
+el programa tiene los siguientes problemas de frontend y gui que tiene el programa:
 
-error 1, cuando el usuario ingresa a una base de datos existente y va a crear una tabla, cuando el usuario inserta el nombre de su
-tabla y da siguiente para ingresar la cantidad de columnas hay un error, primero, el campo no reacciona a las flechitas, cuando el
-usuario quiere incrementar o disminuir la cantidad de columnas con la flechita el programa no hace nada, esto es un error.
+problema 1, cuando el usuario crea crea tabla en la base de datos y el programa muestra las 2 opciones a elegir entre tabla de
+registros y tabla de inventario, esa interfaz donde estan esos elementos no esta del todo centrada en el StepTypeSelect, esos
+elementos de la interfaz deben de estar mejor centrador, haciendo que el GUI y el frontend se vean mucho mas profesional.
 
-error 2, cuando el usuario quiere borrar el numero de la cantidad de columnas a crear el programa no lo borra, esto es un error, el
-usuario puede borrar el numero y reemplazarlo con otro.
+problema 2, cuando el usuario va a crear una tabla de inventario y el programa pide insertar el nombre de la tabla en el campo,
+el programa no acepta nombres sin espacios o con algunos caracteres, eso es un error, el programa puede guardar cualquier tipo
+de nombre, con espacios, numeros y simbolos.
 
-error 3, el gui tiene demasiadas inconsistencias.
+problema 3, el ux no es eficiente, cuando el usuario inserta un dato en un campo/input el usuario siempre tiene la opcion de
+presionar enter para finalizar y que el programa lo posicione directamente en el siguiente campo, esta funcion debe estar presente
+en todos los inputs del programa, cuando el usuario inserta un dato en un campo/input este debe finalizar con enter o si hay mas
+campos a llenar con enter pasa el siguiente, mejorando el ux.
 
+problema 4, cuando el usuario crea una base de datos nueva o entra a una base de datos existente para crear tablas, si el usuario
+presiona el boton de crear tabla del topbar, el programa asume que es una tabla de registros y se salta la interfaz para seleccionar
+el tipo de tabla a crear, esto es un error, cada vez que el usuario crea una tabla con el boton que sea el programa debe de mostrar
+la interfaz de seleccion de tablas para que el usuario elija y cofiguere.
 
-soluciones, el usuario puede incrementar el numero de columnas a crear en una tabla con las flechitas o con el cursor y teclado,
-modifica el gui para que todos los elementos que conforman a la interfaz se vean asimetricos.
+problema 5, cuando el usuario esta insertando los datos en la configuracion de tabla de inventario, y el usuario inserta el nombre de
+un producto en el primer campo, y luego inserta el segundo nombre en el segundo campo, el primer campo reemplaza el nombre que tenia
+por el que se esta escribiendo en el segundo campo, el programa tiene problemas para asignar la cantidad de unidades en la
+configuracion, quiero que elimines el campo de insertar cantidad de unidades, solo se debe de insertar el nombre, y cuando la tabla
+ya este creada, el usuario asigna las unidades de cada producto y ya puede llevar su inventario.
+
+aqui tienes la solucion:
+
+# 📋 MENSAJE 1 — Diagnóstico detallado: causas exactas de los 5 problemas
+
+Analicé el código completo que enviaste (`repomix-output.xml`). Los 5 problemas son reales y todos tienen una causa concreta y localizable en el código. Voy del más grave al más superficial, porque el problema 5 es en realidad un **bug de corrupción de datos**, no un tema cosmético.
+
+---
+
+## 🔴 Problema 5 (el más grave): las filas del inventario se pisan entre sí
+
+**Síntoma:** escribes el producto A en la fila 1, luego escribes el producto B en la fila 2, y la fila 1 adopta el texto de la fila 2. Las unidades tampoco se asignan correctamente.
+
+**Causa exacta: colisión de claves (`key`) en el store de inventario, provocada por `reset()`.**
+
+La cadena de fallos es esta, paso a paso:
+
+1. **Estado inicial del store** (`src/stores/inventoryStore.ts`):
+   ```ts
+   items: [createEmptyItem(1)],   // la primera fila nace con key = 1
+   nextKey: 2,
+   ```
+
+2. **`InventoryBuilder.tsx` ejecuta `reset()` al montarse** (`useEffect(() => { reset() }, [reset])`). Y aquí está el defecto: `reset()` crea la nueva fila con `state.nextKey` **pero no incrementa `nextKey`**:
+   ```ts
+   reset: () =>
+     set((state) => ({
+       tableName: '',
+       items: [createEmptyItem(state.nextKey)],  // crea fila con key = 2
+       submitting: false
+       // ⚠️ nextKey NO se incrementa: sigue valiendo 2
+     }))
+   ```
+   Tras el montaje: `items = [fila(key=2)]`, `nextKey = 2`.
+
+3. **El usuario agrega la segunda fila** (botón "Agregar producto" o Enter en las unidades de la última fila → `addItem()`):
+   ```ts
+   set({ items: [...items, createEmptyItem(nextKey)], nextKey: nextKey + 1 })
+   ```
+   Como `nextKey` todavía vale **2**, la nueva fila también recibe `key = 2`. Ahora hay **dos items con la misma key** (`[key=2, key=2]`).
+
+4. **Consecuencia directa en `updateItem`:** la actualización se hace con `.map` comparando por key:
+   ```ts
+   items: state.items.map((i) => (i.key === key ? { ...i, ...patch } : i))
+   ```
+   Al haber dos items con `key = 2`, **cualquier tecla que escribas en la fila 2 actualiza el estado de AMBAS filas**. Por eso la fila 1 "reemplaza" su nombre por lo que escribes en la fila 2. Las unidades sufren exactamente el mismo fallo (`updateItem(key, { unidades })` impacta en las dos filas).
+
+5. **Consecuencia colateral en React:** ambas filas se renderizan con `key={item.key}` duplicada. Con claves duplicadas, la reconciliación de React queda indefinida: el mapa de refs (`productRefs.current.set(2, el)`) se sobreescribe — ambas filas registran su input bajo la misma key 2 — y el foco automático (`productRefs.current.get(last.key)?.focus()`) puede caer en el input equivocado. Además, `removeItem(2)` con `items.filter((i) => i.key !== key)` **borraría las dos filas de golpe**.
+
+**Nota importante:** `createInventory()` (el path de éxito) sí incrementa `nextKey` correctamente; el único defectuoso es `reset()`. Pero como `reset()` se ejecuta siempre al montar el componente, el bug se reproduce el 100% de las veces que abres el constructor de inventario.
+
+Adicionalmente, pides un cambio de diseño: **eliminar el campo de unidades del formulario de creación** (solo nombres; las unidades se asignan después, con la tabla ya creada). Esto simplifica el formulario y elimina la mitad de la superficie del bug.
+
+---
+
+## 🟠 Problema 4: el botón "Nueva tabla" del topbar se salta la selección de tipo
+
+**Causa exacta: existen DOS callbacks distintos para "crear tabla" y el del topbar apunta al pane equivocado.**
+
+- En **`src/App.tsx`**, el handler que se le pasa al `Topbar` es:
+  ```ts
+  const handleNewTable = useCallback(() => {
+    setPane('builder')        // ⚠️ salta directo al constructor de tablas de registro
+  }, [setPane])
+  ```
+- En cambio, en **`src/components/database/DatabaseView.tsx`**, el botón del `Sidebar`, el de `DatabaseOverview` y el de `EmptyState` usan:
+  ```ts
+  const openTypeSelect = useCallback(() => {
+    setCreateKind(null)
+    setPane('type-select')    // ✅ comportamiento correcto
+  }, [setPane])
+  ```
+
+Es decir: misma acción de usuario, dos destinos distintos según qué botón se pulse. El topbar vive en `App.tsx` (fuera de `DatabaseView`), así que nunca pasa por `openTypeSelect`.
+
+**Agravante oculto:** el estado `createKind` (`'registro' | 'inventario' | null`) es un `useState` **local de `DatabaseView`**. Si solo corriges `handleNewTable` a `setPane('type-select')`, aparece un bug residual: si el usuario eligió "inventario" una vez (queda `createKind='inventario'`), luego navega a otra tabla, y más tarde pulsa "Nueva tabla" en el topbar, la condición `showInventory = currentPane === 'type-select' && createKind === 'inventario'` vuelve a ser verdadera y **el usuario cae directamente en el InventoryBuilder en lugar del selector**. La solución correcta exige centralizar ese estado (detalle en el Mensaje 2).
+
+---
+
+## 🟡 Problema 2: el nombre de la tabla de inventario rechaza espacios y símbolos
+
+**Causa exacta: una validación artificial con `IDENT_RE` en DOS capas (frontend y backend), a pesar de que la capa SQL sí soporta cualquier nombre.**
+
+La expresión regular que bloquea todo:
+```ts
+// src/utils/constants.ts
+export const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/
+```
+Solo permite letras ASCII, números y `_`, empezando por letra o `_`. Rechaza espacios, acentos (á, é, ñ), guiones, puntos, `#`, etc. Está aplicada en **4 lugares**:
+
+| Capa | Archivo | Función |
+|---|---|---|
+| Frontend inventario | `src/stores/inventoryStore.ts` | `tableNameError()` |
+| Frontend registro | `src/components/builder/StepName.tsx` | `nameError()` local |
+| Backend inventario | `electron/ipc/handlers/inventory.handlers.ts` | chequeo `IDENT_RE.test(tableName)` en `inventory:create` |
+| Backend registro | `electron/ipc/handlers/table.handlers.ts` | mismo chequeo en `table:create` |
+
+**Por qué es una restricción innecesaria (evidencia en el propio código):** toda la generación de SQL del proyecto pasa por `escapeIdent()` en `electron/ipc/sqlite/queries.ts`:
+```ts
+export function escapeIdent(name: string): string {
+  return '"' + String(name).replace(/"/g, '""') + '"'
+}
+```
+Esto produce identificadores entre comillas dobles con escape correcto — SQLite acepta **cualquier** carácter dentro de un identificador quoted (espacios, acentos, símbolos, incluso comillas). Además:
+- La tabla `_meta` guarda `table_name` como `TEXT` con consultas parametrizadas (`WHERE table_name = ?`) → sin riesgo de inyección.
+- Las consultas a `sqlite_master` son parametrizadas → sin riesgo.
+- `PRAGMA table_info(${escapeIdent(tableName)})` acepta identificadores quoted → funciona con espacios.
+
+**Aclaración importante:** no confundir con `assertValidDbName()` (`electron/ipc/sqlite/validation.ts`), que valida el **nombre del archivo .sqlite** (restricciones reales del sistema de archivos: `/ \ : * ? " < > |`, nombres reservados `CON`, `NUL`…). Esa validación **debe mantenerse**; lo que se relaja es solo el nombre de **tabla**.
+
+Los textos de ayuda de la UI también mienten hoy: `FieldHint` dice *"Usa letras, numeros y guion bajo. Empieza con una letra o guion bajo."* — hay que actualizarlos.
+
+---
+
+## 🟡 Problema 3: Enter no avanza al siguiente campo de forma consistente
+
+**Causa exacta: no existe ningún mecanismo compartido; cada componente implementó su propio comportamiento (o ninguno).**
+
+Inventario de todos los inputs del programa y su comportamiento actual con Enter:
+
+| Componente | Comportamiento actual con Enter | ¿Cumple lo deseado? |
+|---|---|---|
+| `RecordForm.tsx` (insertar/editar registros) | **Ninguno** — Enter dispara el submit nativo del `<form>` desde cualquier campo | ❌ No avanza al siguiente campo |
+| `StepColumns.tsx` (nombres de columnas) | Enter → `onFinish()` — **crea la tabla inmediatamente** incluso si hay columnas sin nombre | ❌ Contradice el patrón deseado |
+| `InventoryBuilder.tsx` | producto → unidades de la misma fila; unidades → producto de la siguiente fila | ✅ Parcial (cambiará al quitar unidades, ver P5) |
+| `StepName.tsx` | Enter → siguiente paso | ✅ (campo único) |
+| `StepCount.tsx` | Enter → blur | ⚠️ Debería avanzar al paso 3 |
+| Modal nueva BD (`HomeView`) | Enter → crear | ✅ (campo único) |
+| Modales de confirmación (`ResetButton`, reset de HomeView) | Enter → confirmar | ✅ (campo único) |
+| `EditableCell` (`TableViewer`) | Enter → guardar celda | ✅ (edición inline, correcto así) |
+
+El problema estructural: no hay un helper tipo "focusNextField" en `src/hooks/` ni `src/utils/`; `RecordForm` —que es el formulario con más campos del programa— no tiene ninguna lógica de navegación, y `StepColumns` usa Enter como atajo de finalización, que es justo lo contrario de lo que el usuario espera.
+
+---
+
+## 🟢 Problema 1: la pantalla de selección de tipo de tabla no está centrada
+
+**Causa exacta: el contenedor ocupa toda la altura disponible pero su contenido está anclado arriba.**
+
+En `src/components/builder/BuilderStyles.tsx`:
+```ts
+export const BuilderWrap = styled.div`
+  display: flex; flex-direction: column;
+  flex: 1;               // ⚠️ estira el contenedor a TODA la altura de MainArea
+  width: 100%; max-width: 640px;
+  margin: 0 auto;        // centra horizontalmente (esto sí funciona)
+  padding: 32px; overflow-y: auto;
+  // ⚠️ SIN justify-content → contenido anclado arriba (flex-start por defecto)
+`
+```
+
+- **Horizontal:** `max-width: 640px` + `margin: 0 auto` **sí centra** la columna de contenido. No hay bug horizontal real.
+- **Vertical:** `BuilderWrap` es hijo de `MainArea` (`flex: 1; display: flex; flex-direction: column` en `DatabaseView.tsx`), por lo que hereda toda la altura de la ventana. Como la app arranca **maximizada** (`mainWindow.maximize()` en `electron/main.ts`), el bloque de selección (header + 2 tarjetas + hint ≈ 450 px) queda pegado al borde superior con cientos de píxeles vacíos debajo. Esa es la sensación de "no está centrado".
+
+**Por qué no basta con poner `justify-content: center` en `BuilderWrap`:** cuando el contenido supera la altura disponible (ventana baja), `justify-content: center` recorta el inicio del contenido y lo vuelve inalcanzable incluso con scroll — un fallo clásico de flexbox. El `BuilderWrap` es compartido por `TableBuilder`, `InventoryBuilder` y los 3 pasos, donde el anclaje superior **sí** es el patrón correcto (tienen barra de acciones sticky abajo). El centrado vertical debe aplicarse **solo a `StepTypeSelect`**, con otra técnica (detalle en el Mensaje 2).
+
+---
+---
+
+# 🛠️ MENSAJE 2 — Solución óptima y plan de implementación detallado
+
+**Orden de implementación recomendado:** P5 (corrupción de datos) → P4 (flujo roto) → P2 (validación) → P3 (UX transversal) → P1 (pulido visual). Cada cambio es independiente y verificable por separado.
+
+---
+
+## ✅ Solución al Problema 5 — Corregir claves + eliminar el campo de unidades
+
+### 5.1 — Corregir la colisión de keys (1 línea)
+
+En `src/stores/inventoryStore.ts`, `reset()` debe crear la fila nueva **e** incrementar `nextKey`:
+
+- Cambiar `reset` para que el nuevo item use `state.nextKey` y el estado resultante tenga `nextKey: state.nextKey + 1` (exactamente igual que ya hace el path de éxito de `createInventory`).
+
+Con eso las keys vuelven a ser únicas e irrepetibles, `updateItem` afecta a una sola fila, `removeItem` borra solo la fila correcta, los refs del Map dejan de pisarse y la reconciliación de React es determinista.
+
+**Defensa adicional (opcional pero recomendable):** hacer `updateItem` inmune a colisiones futuras actualizando por índice de aparición o, mejor, garantizando la unicidad en `addItem`/`reset` con un contador monotónico que nunca se reutilice.
+
+### 5.2 — Eliminar el campo de unidades del formulario de creación
+
+**Decisión de diseño:** el esquema de la tabla creada **no cambia** (`id`, `producto TEXT`, `unidades INTEGER`); lo que cambia es que al crearla todas las filas se insertan con `unidades = 0`, y el usuario asigna las cantidades después, editando la celda directamente en el `TableViewer` (que ya tiene edición inline mediante `EditableCell` con Enter para guardar y Escape para cancelar).
+
+Cambios concretos:
+
+1. **`src/stores/inventoryStore.ts`:**
+   - `InventoryDraftItem` queda como `{ key, producto }` (se elimina `unidades` del borrador).
+   - `evaluateInventoryDraft` / `collectItemIssues`: eliminar todas las reglas de unidades (`UNITS_RE`, rango `MIN_UNITS`/`MAX_UNITS`, mensaje "Indica las unidades"). Se conservan: nombre obligatorio, longitud máxima (`MAX_PRODUCT_NAME_LENGTH`), detección de **duplicados** (valiosa para un inventario) y límite de 10 000 filas.
+   - `updateItem` recibe solo `{ producto?: string }`.
+   - En `createInventory`, el payload se construye como `{ producto: nombre.trim(), unidades: 0 }`. **El backend no necesita ningún cambio**: `normalizeItems` en `inventory.handlers.ts` ya acepta `unidades: 0` (entero no negativo). Cero riesgo en la capa IPC.
+
+2. **`src/components/builder/InventoryBuilder.tsx`:**
+   - Eliminar `UnitsInput`, `unitsRefs`, `handleUnitsEnter` y la columna de unidades del grid: `grid-template-columns` pasa de `34px 1fr 110px 34px` a `34px 1fr 34px` (y su variante móvil de `28px 1fr 84px 30px` a `28px 1fr 30px`).
+   - El `ColHeader` muestra solo `producto TEXT`. El `SchemaStrip` superior **se mantiene** (la tabla creada sigue teniendo `unidades INTEGER`) pero se añade un texto aclaratorio: *"Las unidades se asignan después, en la tabla"*.
+   - El `Summary` muestra solo el contador de productos (se elimina la suma de unidades).
+   - Navegación con Enter (enlaza con el P3): Enter en un producto → foco al producto de la fila siguiente; Enter en la **última** fila → `addItem()` y foco automático a la nueva (el mecanismo `focusNewest` existente ya funciona para esto).
+   - El placeholder de cada fila puede ser `producto_N` como hoy.
+
+3. **Flujo post-creación (mejora clave para la intención del usuario):** hoy `handleInventoryDone` lleva al pane `'overview'`. Cambiarlo para que tras crear el inventario se haga `setCurrentTable(nombreCreado)` + `setPane('table')`: el usuario aterriza **directamente sobre su tabla**, ve la columna `unidades` en 0 y puede asignar los valores con doble clic sobre la celda (edición inline ya existente). Esto cierra el ciclo "creo solo nombres → asigno unidades → llevo mi inventario" sin fricción. `createInventory` debe devolver/proponer el nombre creado para poder hacer `setCurrentTable` (el store ya conoce `tableName.trim()` antes de limpiar el borrador; captúralo antes del `set` de limpieza).
+
+**Verificación:** crear inventario con 3 productos → las 3 filas conservan nombres independientes; escribir en la fila 2 no toca la fila 1; borrar la fila 2 borra solo la fila 2; al terminar, la vista de tabla muestra los 3 productos con unidades 0 editables.
+
+---
+
+## ✅ Solución al Problema 4 — Un único punto de entrada al selector de tipo
+
+**Principio:** el estado `createKind` deja de ser local de `DatabaseView` y se centraliza en `src/stores/uiStore.ts`, junto con una única acción `openTypeSelect()` usada por **todos** los botones "Nueva tabla" del programa.
+
+1. **En `uiStore.ts`:**
+   - Añadir estado `builderKind: 'registro' | 'inventario' | null` (inicial `null`).
+   - Añadir acción `openTypeSelect()` que haga `set({ currentPane: 'type-select', builderKind: null })`. El `null` forzado es lo que elimina el bug residual del "inventario fantasma" descrito en el diagnóstico: es imposible caer en el InventoryBuilder sin haberlo elegido explícitamente.
+   - Añadir acción `setBuilderKind(kind)` para el paso de selección.
+
+2. **En `App.tsx`:** `handleNewTable` pasa a llamar a `openTypeSelect()` del store (en lugar de `setPane('builder')`). El topbar queda correcto.
+
+3. **En `DatabaseView.tsx`:**
+   - Eliminar el `useState<TableKind | null>` local y el `openTypeSelect` local.
+   - `showInventory = currentPane === 'type-select' && builderKind === 'inventario'` (leyendo del store).
+   - `handleTypeSelect(kind)`: si es `'registro'` → `setPane('builder')` (el kind queda implícito); si es `'inventario'` → `setBuilderKind('inventario')` (el pane ya es `'type-select'`).
+   - `handleInventoryBack` → `openTypeSelect()` (devuelve al selector y limpia el kind).
+   - `Sidebar`, `DatabaseOverview` y `EmptyState` reciben `onNewTable={openTypeSelect}` del store.
+
+4. **Limpieza de borradores:** no hace falta resetear manualmente los builders — tanto `TableBuilder` como `InventoryBuilder` ejecutan `reset()` en su montaje, y al pasar siempre por `'type-select'` ambos se desmontan.
+
+**Verificación:** con la BD recién abierta, pulsar "Nueva tabla" del **topbar**, del **sidebar**, del **overview** y del **empty state** → siempre aparece el selector de 2 tarjetas. Elegir inventario, salir, volver a pulsar "Nueva tabla" desde el topbar → aparece el selector (no el InventoryBuilder).
+
+---
+
+## ✅ Solución al Problema 2 — Nombres de tabla libres (espacios, acentos, símbolos)
+
+**Principio:** la única validación real que necesita un nombre de tabla es "no vacío, longitud razonable, sin caracteres de control". Todo lo demás ya lo resuelve `escapeIdent()` en la capa SQL.
+
+1. **Backend — nueva función `assertValidTableName()` en `electron/ipc/sqlite/validation.ts`** (junto a la existente `assertValidDbName`, para mantener la simetría del módulo). Reglas:
+   - Debe ser string; `trim()` + normalización NFC (consistente con `assertValidDbName`).
+   - No vacío tras el trim.
+   - Longitud máxima razonable (p. ej. 120 bytes UTF-8; SQLite no impone un límite práctico en identificadores quoted, pero evita abusos).
+   - Rechazar solo caracteres de control (`\u0000-\u001f`, `\u007f`) — nada más. **Se permiten espacios, acentos, eñes, guiones, puntos, `#`, `&`, etc.**
+   - Devuelve el nombre saneado (igual que `assertValidDbName` devuelve `trimmed`).
+
+2. **Backend — sustituir los chequeos `IDENT_RE` en los dos handlers:**
+   - `inventory.handlers.ts` (`inventory:create`): reemplazar `if (!tableName || !IDENT_RE.test(tableName)) throw …` por `const safeTable = assertValidTableName(tableName)` y usar `safeTable` en todo el flujo (el SQL ya usa `escapeIdent(tableName)`; simplemente pasa el valor saneado).
+   - `table.handlers.ts` (`table:create`): mismo reemplazo. **Ojo:** la validación `IDENT_RE` de los **nombres de columna** se mantiene (es razonable que las columnas sigan siendo identificadores simples; el pedido del usuario es sobre el nombre de la tabla).
+   - `IDENT_RE` en `electron/ipc/schema/types.ts` sigue existiendo para columnas; no romperlo.
+
+3. **Endurecimiento opcional (recomendado):** la comprobación de existencia `SELECT name FROM sqlite_master WHERE type='table' AND name=?` es sensible a mayúsculas, pero SQLite resuelve identificadores ASCII sin distinguir mayúsculas/minúsculas — crear `Clientes` cuando existe `clientes` hoy fallaría con un error crudo de SQLite. Añadir `COLLATE NOCASE` a esa consulta en ambos handlers para que el mensaje amigable *"Ya existe una tabla con ese nombre"* cubra también este caso.
+
+4. **Frontend — una única función compartida `tableNameIssue(name): string | null` en `src/utils/validation.ts`** (módulo que ya existe): no vacío → "El nombre de la tabla es obligatorio."; supera longitud → mensaje de largo; contiene caracteres de control → mensaje. Cualquier otro nombre es válido.
+   - `src/stores/inventoryStore.ts` → `tableNameError()` delega en ella (o se reemplaza directamente).
+   - `src/components/builder/StepName.tsx` → su `nameError()` local delega en la misma función (así las tablas de **registro** ganan la misma libertad; sería incoherente permitir "Ventas 2026" en inventario y no en registro).
+   - Actualizar los `FieldHint` de ambos componentes: *"Puedes usar letras, números, espacios y símbolos."* y los `placeholder` a algo como `ej: Inventario bodega #1`.
+   - El `maxLength={120}` de los inputs ya existe; conservarlo.
+
+5. **Lo que NO se toca:** `assertValidDbName` / `dbFileName` (nombres de **archivo** de la BD — restricciones reales del filesystem) y la validación de columnas.
+
+**Verificación:** crear tabla de inventario llamada `"Bodega principal #2 (año 2026)"` → se crea, aparece en el sidebar, se abre, sus registros se editan, se elimina sin error. Repetir con una tabla de registro. Verificar que `_meta` muestre las columnas correctas para ese nombre (el fallback `PRAGMA table_info` quoted funciona).
+
+---
+
+## ✅ Solución al Problema 3 — Navegación con Enter en todos los formularios
+
+**Principio:** un único helper reutilizable + aplicación sistemática. Nada de lógica duplicada por componente.
+
+1. **Crear `src/hooks/useEnterNavigation.ts`** (o un helper en `src/utils/`) con esta lógica:
+   - Función `focusNextField(current: HTMLElement, container: HTMLElement): boolean`:
+     - Consulta dentro del contenedor todos los campos editables en orden de DOM: `input:not([disabled]), select:not([disabled]), textarea:not([disabled])` (excluir botones y elementos ocultos — filtrar por visibilidad, p. ej. `offsetParent !== null`).
+     - Localiza el índice del elemento activo (`indexOf(current)`).
+     - Si hay un siguiente → `.focus()` (y opcionalmente `.select()` para edición rápida) y devuelve `true`.
+     - Si es el último → devuelve `false` (el componente decide: enviar el formulario o ejecutar la acción final).
+   - Reglas del manejador: actuar solo si `e.key === 'Enter'`; hacer siempre `e.preventDefault()` (evita el submit nativo prematuro y dobles manejadores); ignorar si `e.nativeEvent.isComposing` (para no romper la entrada con IME); ignorar si el target es un `textarea` (donde Enter es salto de línea — no hay en la app hoy, pero por robustez).
+
+2. **Aplicación por componente:**
+
+   - **`RecordForm.tsx` (el más importante):** un solo `onKeyDown` delegado en el `<Form>` (no por campo): si Enter → `preventDefault()`; `focusNextField(e.target, formRef)`; si devuelve `false` (era el último campo) → `formRef.requestSubmit()`. Resultado: Enter recorre todas las columnas y en la última guarda. El foco inicial ya existe (`firstRef`).
+   - **`StepColumns.tsx`:** cambiar el `onKeyDown` de `FieldInput`: Enter → foco al input de la **siguiente columna** (por orden de DOM dentro del `FieldList`); solo si es la última columna → `onFinish()`. Hoy Enter crea la tabla desde cualquier fila, lo que además permitía crear tablas con columnas sin nombre si las siguientes estaban vacías — este cambio también corrige eso.
+   - **`InventoryBuilder.tsx`** (tras el cambio del P5): Enter en un producto → siguiente producto; en el último → `addItem()` + foco a la nueva fila (patrón ya existente con `focusNewest`).
+   - **`StepCount.tsx`:** Enter → avanzar al paso 3 (consistencia con `StepName`, que ya hace Enter → siguiente paso).
+   - **Sin cambios:** `EditableCell` del `TableViewer` (Enter = guardar celda es el comportamiento correcto en edición inline), modales de campo único (Enter = confirmar ya funciona), `StepName` (ya correcto).
+
+3. **Detalle de foco visible:** al enfocar el siguiente input, si es de texto, llamar a `.select()` para que el usuario pueda sobreescribirlo de inmediato (mejora perceptible de velocidad de carga de datos).
+
+**Verificación:** en "Nuevo registro" de una tabla de 4 columnas, escribir + Enter cuatro veces → el cursor recorre los 4 campos y el cuarto Enter guarda. En el paso 3 del builder con 3 columnas, Enter recorre las 3 y finaliza en la última. En el inventario, Enter siempre baja al producto siguiente y al final crea una fila nueva enfocada.
+
+---
+
+## ✅ Solución al Problema 1 — Centrado profesional del selector de tipo
+
+**Principio:** centrar el bloque de contenido como unidad, **solo en `StepTypeSelect`**, sin romper el patrón de los demás pasos del builder y sin el fallo de recorte por overflow de `justify-content: center`.
+
+1. **En `src/components/builder/StepTypeSelect.tsx`:** envolver el contenido actual (`SelectHeader` + `TypeGrid` + `TypeHint`) en un contenedor interior con:
+   - `margin: auto 0;` y `width: 100%;`
+   
+   **Por qué esta técnica y no `justify-content: center`:** `BuilderWrap` es un contenedor flex vertical con `overflow-y: auto`. Los márgenes automáticos en flex absorben el espacio libre: si sobra altura, el bloque queda **centrado verticalmente**; si el contenido es más alto que la ventana (pantalla baja), los márgenes colapsan a 0 y el contenido queda anclado arriba con scroll normal — nunca se recorta el inicio. Con `justify-content: center`, en cambio, el desborde recorta la parte superior y la hace inaccesible con scroll.
+
+2. **`BuilderWrap` no se modifica:** su centrado horizontal (`max-width: 640px; margin: 0 auto`) ya es correcto y su anclaje superior sigue siendo el patrón correcto para `TableBuilder`, `InventoryBuilder`, `StepName`, `StepCount` y `StepColumns` (que tienen contenido largo y barra de acciones sticky inferior).
+
+3. **Pulido opcional:** el fondo de `BuilderWrap` ya tiene un `radial-gradient` ambiental sutil en la parte superior; al centrar el bloque, ese brillo queda como acento superior — se puede mantener tal cual o recentrar el gradiente al 50% vertical para acompañar el bloque centrado. Las dos tarjetas (`TypeGrid`) ya tienen animaciones de entrada escalonadas (`cardIn` con delays) y micro-interacciones de hover, así que el resultado final será un bloque perfectamente centrado en ambos ejes, con entrada animada y respuesta al hover — aspecto de pantalla de selección profesional, no de formulario pegado al borde.
+
+**Verificación:** maximizar la ventana → el header + las 2 tarjetas + el hint quedan centrados vertical y horizontalmente, con espacio respirable arriba y abajo. Redimensionar la ventana a altura mínima → el contenido sigue accesible con scroll, sin recortes. El resto de pasos del builder no cambian.
+
+---
+
+## 📌 Resumen del plan (archivos a tocar)
+
+| Problema | Archivos | Riesgo |
+|---|---|---|
+| P5 | `inventoryStore.ts`, `InventoryBuilder.tsx`, `DatabaseView.tsx` (flujo post-creación) | Bajo — bug de 1 línea + simplificación de UI |
+| P4 | `uiStore.ts`, `App.tsx`, `DatabaseView.tsx` | Bajo — refactor de estado local a store |
+| P2 | `electron/ipc/sqlite/validation.ts`, `inventory.handlers.ts`, `table.handlers.ts`, `src/utils/validation.ts`, `inventoryStore.ts`, `StepName.tsx` | Medio — tocar validación en 2 capas; probar con nombres extremos |
+| P3 | Nuevo `useEnterNavigation`, `RecordForm.tsx`, `StepColumns.tsx`, `InventoryBuilder.tsx`, `StepCount.tsx` | Bajo — patrón aditivo |
+| P1 | `StepTypeSelect.tsx` | Mínimo — solo markup/estilos |
+
+El único cambio con impacto en datos es el P5.1 (keys únicas); todo lo demás es UI/validación. Cada problema es verificable de forma aislada tras su implementación.
 
 }
 
 resultado {
 
-como resultado espero que el GUI/UI/UX sean exelentes, espero un programa profesional, coorporativo y funcional.
+como resultado quiero un codigo de super alta calidad, un codigo estable, funcional y sin errores de logica, quiero que el codigo
+este bien escrito y bien identado.
+
+quiero que el codigo presente un arquitectura de microservicios donde cada parte del sistema funciona independientemente de las demas
+y si algo se rompe se corrige solo esa parte sin afectar a las demas.
 
 }
 
 limitaciones {
 
-confirmame si me entendiste.
+confirmame si me enntendiste
 
-genera un plan de accion
+explicame los cambios que vas a hacer
 
-dime que archivos vas a modificar, crear, eliminar o dejar intacto.
+explicame como va a quedar el resultado
+
+genera una lista de los archivos a modificar, crear, eliminar o dejar intactos.
 
 genera el codigo sin emojis ni comentarios
 
-genera el codigo en archivos
-
-no programes nada hasta que te de la orden con las palabra empieza mas el archivo a generar
+no programes nada hasta que yo te de la orden con la palabra empieza mas el archivo a generar
 
 }

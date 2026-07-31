@@ -1,218 +1,681 @@
-import { create } from 'zustand'
-import { api } from '@/services/api'
-import { IDENT_RE } from '@/utils/constants'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import styled, { keyframes } from 'styled-components'
 import {
-  MAX_INVENTORY_ITEMS,
-  MAX_PRODUCT_NAME_LENGTH,
-  MIN_UNITS,
-  MAX_UNITS
-} from '@/types/inventory'
-import type { InventoryItemInput } from '@/types/inventory'
+  Package,
+  Key,
+  Plus,
+  Trash2,
+  Check,
+  AlertTriangle,
+  ArrowLeft,
+  Loader2
+} from 'lucide-react'
+import { BuilderWrap, BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
+import { Input, Field, FieldLabel, FieldHint, FieldError } from '@/styles/components/Input'
+import { Badge } from '@/styles/components/Misc'
+import { Button } from '@/styles/components/Button'
+import { useInventory } from '@/hooks/useInventory'
+import { evaluateInventoryDraft } from '@/stores/inventoryStore'
 
-export interface InventoryDraftItem {
-  key: number
-  producto: string
-  unidades: string
-}
+const cardIn = keyframes`
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+`
 
-export interface InventoryItemIssue {
-  key: number
-  field: 'producto' | 'unidades'
-  message: string
-}
+const rowIn = keyframes`
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+`
 
-export interface InventoryDraftIssues {
-  nameError: string | null
-  itemIssues: InventoryItemIssue[]
-  canSubmit: boolean
-}
+const popIn = keyframes`
+  from { opacity: 0.35; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+`
 
-const UNITS_RE = /^\d+$/
+const spin = keyframes`
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+`
 
-function createEmptyItem(key: number): InventoryDraftItem {
-  return { key, producto: '', unidades: '' }
-}
+const Spinner = styled(Loader2)`
+  animation: ${spin} 0.8s linear infinite;
+`
 
-export function tableNameError(name: string): string | null {
-  const trimmed = name.trim()
-  if (!trimmed) return 'El nombre de la tabla es obligatorio.'
-  if (IDENT_RE.test(trimmed)) return null
-  if (/^[0-9]/.test(trimmed)) return 'El nombre debe empezar con una letra o guion bajo.'
-  return 'Solo se permiten letras, numeros y guion bajo, sin espacios.'
-}
+const HeadRow = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+`
 
-function collectItemIssues(items: InventoryDraftItem[]): InventoryItemIssue[] {
-  const issues: InventoryItemIssue[] = []
-  const nameCounts = new Map<string, number>()
+const HeadIcon = styled.div`
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.okDim};
+  color: ${({ theme }) => theme.ok};
+  flex-shrink: 0;
+  animation: ${cardIn} 0.3s ease backwards;
+`
 
-  for (const item of items) {
-    const producto = item.producto.trim()
+const HeadText = styled.div`
+  min-width: 0;
+  flex: 1;
+`
 
-    if (!producto) {
-      issues.push({
-        key: item.key,
-        field: 'producto',
-        message: 'Escribe el nombre del producto.'
-      })
-    } else {
-      if (producto.length > MAX_PRODUCT_NAME_LENGTH) {
-        issues.push({
-          key: item.key,
-          field: 'producto',
-          message: 'El nombre es demasiado largo.'
-        })
-      }
-      const lower = producto.toLowerCase()
-      nameCounts.set(lower, (nameCounts.get(lower) ?? 0) + 1)
-    }
+const TitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+`
 
-    const unidades = item.unidades.trim()
+const HeadDesc = styled(BuilderDesc)`
+  margin-bottom: 0;
+`
 
-    if (unidades === '') {
-      issues.push({
-        key: item.key,
-        field: 'unidades',
-        message: 'Indica las unidades.'
-      })
-    } else if (!UNITS_RE.test(unidades)) {
-      issues.push({
-        key: item.key,
-        field: 'unidades',
-        message: 'Debe ser un numero entero.'
-      })
-    } else {
-      const parsed = parseInt(unidades, 10)
-      if (parsed < MIN_UNITS || parsed > MAX_UNITS) {
-        issues.push({
-          key: item.key,
-          field: 'unidades',
-          message: 'Valor fuera de rango.'
-        })
-      }
+const SchemaStrip = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: ${({ theme }) => theme.bgElev};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11.5px;
+  animation: ${cardIn} 0.3s ease backwards;
+  animation-delay: 40ms;
+`
+
+const SchemaCol = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: ${({ theme }) => theme.text};
+  svg {
+    width: 11px;
+    height: 11px;
+    color: ${({ theme }) => theme.warn};
+  }
+`
+
+const SchemaType = styled.span`
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  color: ${({ theme }) => theme.textDim};
+  background: ${({ theme }) => theme.bgHover};
+  border-radius: 3px;
+  padding: 1px 5px;
+`
+
+const SchemaSep = styled.span`
+  color: ${({ theme }) => theme.textDim};
+  opacity: 0.4;
+`
+
+const SchemaNote = styled.span`
+  margin-left: auto;
+  font-family: ${({ theme }) => theme.sans};
+  font-size: 11px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const NameCard = styled(BuilderCard)`
+  animation-delay: 80ms;
+`
+
+const InputWrap = styled.div`
+  position: relative;
+`
+
+const NameInput = styled(Input)`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 14px;
+  padding-right: 40px;
+`
+
+const ValidIcon = styled.span<{ $show: boolean }>`
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  color: ${({ theme }) => theme.ok};
+  opacity: ${({ $show }) => ($show ? 1 : 0)};
+  transform: translateY(-50%) scale(${({ $show }) => ($show ? 1 : 0.5)});
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+`
+
+const ListCard = styled(BuilderCard)`
+  margin-top: 14px;
+  animation-delay: 120ms;
+`
+
+const ListHead = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+`
+
+const ListTitle = styled.h3`
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
+`
+
+const ListCount = styled.span`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const ColHeader = styled.div`
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  gap: 10px;
+  padding: 0 8px 8px;
+  @media (max-width: 520px) {
+    grid-template-columns: 28px 1fr 30px;
+  }
+`
+
+const ColHeadCell = styled.span`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const TypeTag = styled.span`
+  font-size: 8.5px;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: ${({ theme }) => theme.accentDim};
+  color: ${({ theme }) => theme.accent};
+`
+
+const RowList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`
+
+const ItemRow = styled.div<{ $error: boolean; $delay: number }>`
+  display: grid;
+  grid-template-columns: 34px 1fr 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ $error, theme }) => ($error ? theme.danger : theme.borderSoft)};
+  border-radius: 8px;
+  animation: ${rowIn} 0.25s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  &:focus-within {
+    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
+    box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
+  }
+  @media (max-width: 520px) {
+    grid-template-columns: 28px 1fr 30px;
+  }
+`
+
+const RowIndex = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const RowWarn = styled.span`
+  display: flex;
+  align-items: center;
+  color: ${({ theme }) => theme.danger};
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+`
+
+const RowInput = styled(Input)`
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 8px 2px;
+  font-size: 13px;
+  &:focus {
+    box-shadow: none;
+    border-color: transparent;
+  }
+`
+
+const RemoveBtn = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: ${({ theme }) => theme.textDim};
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+  &:hover {
+    background: ${({ theme }) => theme.dangerDim};
+    color: ${({ theme }) => theme.danger};
+  }
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+  ${ItemRow}:hover & {
+    opacity: 1;
+  }
+`
+
+const AddRow = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  background: transparent;
+  border: 1px dashed ${({ theme }) => theme.border};
+  border-radius: 8px;
+  color: ${({ theme }) => theme.textDim};
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  &:hover {
+    border-color: ${({ theme }) => theme.accent};
+    color: ${({ theme }) => theme.accent};
+    background: ${({ theme }) => theme.accentDim};
+    svg {
+      transform: rotate(90deg);
     }
   }
-
-  for (const item of items) {
-    const lower = item.producto.trim().toLowerCase()
-    if (lower && (nameCounts.get(lower) ?? 0) > 1) {
-      issues.push({
-        key: item.key,
-        field: 'producto',
-        message: 'Producto duplicado.'
-      })
-    }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: 2px;
   }
+`
 
-  return issues
-}
+const Summary = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: ${({ theme }) => theme.bgElev2};
+  border: 1px solid ${({ theme }) => theme.borderSoft};
+  border-radius: 8px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+`
 
-export function evaluateInventoryDraft(
-  tableName: string,
-  items: InventoryDraftItem[]
-): InventoryDraftIssues {
-  const nameError = tableNameError(tableName)
-  const itemIssues = collectItemIssues(items)
-  const hasContent = items.some(
-    (i) => i.producto.trim() !== '' || i.unidades.trim() !== ''
+const SummaryItem = styled.span`
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+`
+
+const SummaryNum = styled.span`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: ${({ theme }) => theme.accent};
+  animation: ${popIn} 0.18s ease;
+`
+
+const SummaryHint = styled.span`
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.75;
+`
+
+const ActionsBar = styled.div`
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding: 16px 4px 8px;
+  background: linear-gradient(
+    to top,
+    ${({ theme }) => theme.bg} 55%,
+    ${({ theme }) => theme.bg}00 100%
+  );
+`
+
+const ActionsRight = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`
+
+const IssueMsg = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+  svg {
+    width: 14px;
+    height: 14px;
+    color: ${({ theme }) => theme.warn};
+    flex-shrink: 0;
+  }
+`
+
+export function InventoryBuilder({
+  dbName,
+  onBack,
+  onDone
+}: {
+  dbName: string
+  onBack: () => void
+  onDone: () => void
+}) {
+  const {
+    tableName,
+    items,
+    submitting,
+    setTableName,
+    addItem,
+    removeItem,
+    updateItem,
+    createInventory,
+    reset
+  } = useInventory()
+
+  const productRefs = useRef(new Map<number, HTMLInputElement>())
+  const focusNewest = useRef(false)
+  const prevCount = useRef(items.length)
+
+  useEffect(() => {
+    reset()
+  }, [reset])
+
+  useEffect(() => {
+    if (focusNewest.current && items.length > prevCount.current) {
+      const last = items[items.length - 1]
+      productRefs.current.get(last.key)?.focus()
+      focusNewest.current = false
+    }
+    prevCount.current = items.length
+  }, [items])
+
+  const evaluation = evaluateInventoryDraft(tableName, items)
+  const nameError = evaluation.nameError
+  const trimmedName = tableName.trim()
+  const nameValid = trimmedName.length > 0 && !nameError
+
+  const productCount = useMemo(() => {
+    let count = 0
+    for (const item of items) {
+      if (item.producto.trim()) count++
+    }
+    return count
+  }, [items])
+
+  const issueFor = useCallback(
+    (key: number): string | null => {
+      const found = evaluation.itemIssues.find((issue) => issue.key === key)
+      return found ? found.message : null
+    },
+    [evaluation.itemIssues]
   )
 
-  return {
-    nameError,
-    itemIssues,
-    canSubmit:
-      !nameError &&
-      itemIssues.length === 0 &&
-      hasContent &&
-      items.length > 0 &&
-      items.length <= MAX_INVENTORY_ITEMS
-  }
-}
+  const handleAdd = useCallback(() => {
+    focusNewest.current = true
+    addItem()
+  }, [addItem])
 
-interface InventoryState {
-  tableName: string
-  items: InventoryDraftItem[]
-  submitting: boolean
-  nextKey: number
-  setTableName: (name: string) => void
-  addItem: () => void
-  removeItem: (key: number) => void
-  updateItem: (key: number, patch: { producto?: string; unidades?: string }) => void
-  createInventory: (dbName: string) => Promise<number>
-  reset: () => void
-}
+  const handleProductEnter = useCallback(
+    (index: number) => {
+      if (index === items.length - 1) {
+        handleAdd()
+        return
+      }
+      const next = items[index + 1]
+      const el = productRefs.current.get(next.key)
+      el?.focus()
+      el?.select()
+    },
+    [items, handleAdd]
+  )
 
-export const useInventoryStore = create<InventoryState>((set, get) => ({
-  tableName: '',
-  items: [createEmptyItem(1)],
-  submitting: false,
-  nextKey: 2,
-
-  setTableName: (name) => set({ tableName: name }),
-
-  addItem: () => {
-    const { items, nextKey } = get()
-    if (items.length >= MAX_INVENTORY_ITEMS) {
-      throw new Error('Limite de productos alcanzado (' + MAX_INVENTORY_ITEMS + ').')
-    }
-    set({ items: [...items, createEmptyItem(nextKey)], nextKey: nextKey + 1 })
-  },
-
-  removeItem: (key) => {
-    const { items, nextKey } = get()
-    if (items.length <= 1) {
-      set({ items: [createEmptyItem(nextKey)], nextKey: nextKey + 1 })
-      return
-    }
-    set({ items: items.filter((i) => i.key !== key) })
-  },
-
-  updateItem: (key, patch) =>
-    set((state) => ({
-      items: state.items.map((i) => (i.key === key ? { ...i, ...patch } : i))
-    })),
-
-  createInventory: async (dbName: string) => {
-    const { tableName, items, submitting } = get()
-
-    if (submitting) {
-      throw new Error('La creacion ya esta en curso.')
-    }
-
-    const evaluation = evaluateInventoryDraft(tableName, items)
-
-    if (evaluation.nameError) {
-      throw new Error(evaluation.nameError)
-    }
-
-    if (evaluation.itemIssues.length > 0) {
-      throw new Error('Revisa los productos marcados antes de crear la tabla.')
-    }
-
-    const payload: InventoryItemInput[] = items.map((i) => ({
-      producto: i.producto.trim(),
-      unidades: parseInt(i.unidades.trim(), 10)
-    }))
-
-    set({ submitting: true })
-
+  const handleCreate = useCallback(async () => {
+    if (!evaluation.canSubmit || submitting) return
     try {
-      const result = await api.inventory.create(dbName, tableName.trim(), payload)
-      const { nextKey } = get()
-      set({
-        tableName: '',
-        items: [createEmptyItem(nextKey)],
-        nextKey: nextKey + 1
-      })
-      return result.inserted
-    } finally {
-      set({ submitting: false })
-    }
-  },
+      await createInventory(dbName)
+      onDone()
+    } catch {}
+  }, [evaluation.canSubmit, submitting, createInventory, dbName, onDone])
 
-  reset: () =>
-    set((state) => ({
-      tableName: '',
-      items: [createEmptyItem(state.nextKey)],
-      submitting: false
-    }))
-}))
+  let issueMsg: string | null = null
+  if (nameError) {
+    issueMsg = nameError
+  } else if (evaluation.itemIssues.length > 0) {
+    issueMsg = 'Hay campos marcados por revisar en la lista.'
+  } else if (!evaluation.canSubmit) {
+    issueMsg = 'Completa el nombre y al menos un producto.'
+  }
+
+  return (
+    <BuilderWrap>
+      <HeadRow>
+        <HeadIcon>
+          <Package size={22} strokeWidth={1.6} />
+        </HeadIcon>
+        <HeadText>
+          <TitleRow>
+            <BuilderTitle>Crear tabla de inventario</BuilderTitle>
+            <Badge $variant="accent">2 columnas fijas</Badge>
+          </TitleRow>
+          <HeadDesc>
+            Escribe el nombre de la tabla y agrega toda tu lista de productos. Las unidades de
+            cada producto se asignan despues, directamente en la tabla.
+          </HeadDesc>
+        </HeadText>
+      </HeadRow>
+
+      <SchemaStrip aria-label="Estructura fija de la tabla">
+        <SchemaCol>
+          <Key size={11} />
+          id
+          <SchemaType>PK</SchemaType>
+        </SchemaCol>
+        <SchemaSep>·</SchemaSep>
+        <SchemaCol>
+          producto
+          <SchemaType>TEXT</SchemaType>
+        </SchemaCol>
+        <SchemaSep>·</SchemaSep>
+        <SchemaCol>
+          unidades
+          <SchemaType>INTEGER</SchemaType>
+        </SchemaCol>
+        <SchemaNote>Las unidades se asignan despues, en la tabla</SchemaNote>
+      </SchemaStrip>
+
+      <NameCard>
+        <Field>
+          <FieldLabel htmlFor="inv-table-name">
+            Nombre de la tabla
+            {trimmedName === '' ? (
+              <Badge>Obligatorio</Badge>
+            ) : nameValid ? (
+              <Badge $variant="accent">Valido</Badge>
+            ) : (
+              <Badge $variant="danger">Invalido</Badge>
+            )}
+          </FieldLabel>
+          <InputWrap>
+            <NameInput
+              id="inv-table-name"
+              value={tableName}
+              onChange={(e) => setTableName(e.target.value)}
+              placeholder="ej: Inventario bodega #1"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={120}
+              autoFocus
+              $error={!!nameError}
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? 'inv-name-error' : 'inv-name-hint'}
+            />
+            <ValidIcon $show={nameValid}>
+              <Check size={16} strokeWidth={3} />
+            </ValidIcon>
+          </InputWrap>
+          {nameError ? (
+            <FieldError id="inv-name-error">{nameError}</FieldError>
+          ) : (
+            <FieldHint id="inv-name-hint">
+              Puedes usar letras, numeros, espacios y simbolos.
+            </FieldHint>
+          )}
+        </Field>
+      </NameCard>
+
+      <ListCard>
+        <ListHead>
+          <ListTitle>Productos del inventario</ListTitle>
+          <ListCount>
+            {items.length} {items.length === 1 ? 'fila' : 'filas'}
+          </ListCount>
+        </ListHead>
+        <ColHeader aria-hidden="true">
+          <span />
+          <ColHeadCell>
+            producto
+            <TypeTag>TEXT</TypeTag>
+          </ColHeadCell>
+          <span />
+        </ColHeader>
+        <RowList>
+          {items.map((item, i) => {
+            const prodErr = issueFor(item.key)
+            const rowError = !!prodErr
+            return (
+              <ItemRow key={item.key} $error={rowError} $delay={Math.min(i, 12) * 18}>
+                <RowIndex>
+                  {rowError && (
+                    <RowWarn title={prodErr || undefined}>
+                      <AlertTriangle size={13} />
+                    </RowWarn>
+                  )}
+                  {i + 1}.
+                </RowIndex>
+                <RowInput
+                  ref={(el: HTMLInputElement | null) => {
+                    if (el) productRefs.current.set(item.key, el)
+                    else productRefs.current.delete(item.key)
+                  }}
+                  value={item.producto}
+                  onChange={(e) => updateItem(item.key, { producto: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleProductEnter(i)
+                    }
+                  }}
+                  placeholder={'producto_' + (i + 1)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={!!prodErr}
+                  title={prodErr || undefined}
+                />
+                <RemoveBtn
+                  onClick={() => removeItem(item.key)}
+                  aria-label={'Quitar producto ' + (i + 1)}
+                  title="Quitar fila"
+                >
+                  <Trash2 size={14} />
+                </RemoveBtn>
+              </ItemRow>
+            )
+          })}
+        </RowList>
+        <AddRow onClick={handleAdd}>
+          <Plus size={15} />
+          Agregar producto
+          <Kbd>Enter</Kbd>
+        </AddRow>
+        <Summary>
+          <SummaryItem>
+            <SummaryNum key={'p-' + productCount}>{productCount}</SummaryNum>
+            {productCount === 1 ? 'producto' : 'productos'}
+          </SummaryItem>
+          <SummaryHint>Cada producto se crea con 0 unidades</SummaryHint>
+        </Summary>
+      </ListCard>
+
+      <ActionsBar>
+        <Button $variant="ghost" onClick={onBack} disabled={submitting}>
+          <ArrowLeft size={14} />
+          Tipo de tabla
+        </Button>
+        <ActionsRight>
+          {issueMsg && (
+            <IssueMsg>
+              <AlertTriangle size={14} />
+              {issueMsg}
+            </IssueMsg>
+          )}
+          <Button
+            $variant="primary"
+            onClick={handleCreate}
+            disabled={!evaluation.canSubmit || submitting}
+          >
+            {submitting ? <Spinner size={15} /> : <Check size={15} />}
+            {submitting ? 'Creando...' : 'Crear inventario'}
+          </Button>
+        </ActionsRight>
+      </ActionsBar>
+    </BuilderWrap>
+  )
+}

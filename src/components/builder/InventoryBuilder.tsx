@@ -119,6 +119,13 @@ const SchemaSep = styled.span`
   opacity: 0.4;
 `
 
+const SchemaNote = styled.span`
+  margin-left: auto;
+  font-family: ${({ theme }) => theme.sans};
+  font-size: 11px;
+  color: ${({ theme }) => theme.textDim};
+`
+
 const NameCard = styled(BuilderCard)`
   animation-delay: 80ms;
 `
@@ -142,9 +149,7 @@ const ValidIcon = styled.span<{ $show: boolean }>`
   color: ${({ theme }) => theme.ok};
   opacity: ${({ $show }) => ($show ? 1 : 0)};
   transform: translateY(-50%) scale(${({ $show }) => ($show ? 1 : 0.5)});
-  transition:
-    opacity 0.2s ease,
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
   svg {
     width: 16px;
@@ -179,19 +184,18 @@ const ListCount = styled.span`
 
 const ColHeader = styled.div`
   display: grid;
-  grid-template-columns: 34px 1fr 110px 34px;
+  grid-template-columns: 34px 1fr 34px;
   gap: 10px;
   padding: 0 8px 8px;
   @media (max-width: 520px) {
-    grid-template-columns: 28px 1fr 84px 30px;
+    grid-template-columns: 28px 1fr 30px;
   }
 `
 
-const ColHeadCell = styled.span<{ $align?: 'right' }>`
+const ColHeadCell = styled.span`
   display: flex;
   align-items: center;
   gap: 6px;
-  justify-content: ${({ $align }) => ($align === 'right' ? 'flex-end' : 'flex-start')};
   font-family: ${({ theme }) => theme.mono};
   font-size: 10px;
   font-weight: 600;
@@ -217,7 +221,7 @@ const RowList = styled.div`
 
 const ItemRow = styled.div<{ $error: boolean; $delay: number }>`
   display: grid;
-  grid-template-columns: 34px 1fr 110px 34px;
+  grid-template-columns: 34px 1fr 34px;
   align-items: center;
   gap: 10px;
   padding: 4px 8px;
@@ -226,15 +230,13 @@ const ItemRow = styled.div<{ $error: boolean; $delay: number }>`
   border-radius: 8px;
   animation: ${rowIn} 0.25s ease backwards;
   animation-delay: ${({ $delay }) => $delay}ms;
-  transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
   &:focus-within {
     border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
     box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
   }
   @media (max-width: 520px) {
-    grid-template-columns: 28px 1fr 84px 30px;
+    grid-template-columns: 28px 1fr 30px;
   }
 `
 
@@ -271,12 +273,6 @@ const RowInput = styled(Input)`
   }
 `
 
-const UnitsInput = styled(RowInput)`
-  font-family: ${({ theme }) => theme.mono};
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-`
-
 const RemoveBtn = styled.button`
   display: flex;
   align-items: center;
@@ -289,10 +285,7 @@ const RemoveBtn = styled.button`
   color: ${({ theme }) => theme.textDim};
   cursor: pointer;
   opacity: 0;
-  transition:
-    opacity 0.12s ease,
-    background 0.12s ease,
-    color 0.12s ease;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
   svg {
     width: 14px;
     height: 14px;
@@ -326,10 +319,7 @@ const AddRow = styled.button`
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    color 0.15s ease,
-    background 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   svg {
     width: 15px;
     height: 15px;
@@ -377,10 +367,10 @@ const SummaryNum = styled.span`
   animation: ${popIn} 0.18s ease;
 `
 
-const SummarySep = styled.span`
-  width: 1px;
-  height: 14px;
-  background: ${({ theme }) => theme.borderSoft};
+const SummaryHint = styled.span`
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.75;
 `
 
 const ActionsBar = styled.div`
@@ -441,7 +431,6 @@ export function InventoryBuilder({
   } = useInventory()
 
   const productRefs = useRef(new Map<number, HTMLInputElement>())
-  const unitsRefs = useRef(new Map<number, HTMLInputElement>())
   const focusNewest = useRef(false)
   const prevCount = useRef(items.length)
 
@@ -463,20 +452,17 @@ export function InventoryBuilder({
   const trimmedName = tableName.trim()
   const nameValid = trimmedName.length > 0 && !nameError
 
-  const totals = useMemo(() => {
-    let products = 0
-    let units = 0
+  const productCount = useMemo(() => {
+    let count = 0
     for (const item of items) {
-      if (item.producto.trim()) products++
-      const raw = item.unidades.trim()
-      if (/^\d+$/.test(raw)) units += parseInt(raw, 10)
+      if (item.producto.trim()) count++
     }
-    return { products, units }
+    return count
   }, [items])
 
   const issueFor = useCallback(
-    (key: number, field: 'producto' | 'unidades'): string | null => {
-      const found = evaluation.itemIssues.find((i) => i.key === key && i.field === field)
+    (key: number): string | null => {
+      const found = evaluation.itemIssues.find((issue) => issue.key === key)
       return found ? found.message : null
     },
     [evaluation.itemIssues]
@@ -487,14 +473,16 @@ export function InventoryBuilder({
     addItem()
   }, [addItem])
 
-  const handleUnitsEnter = useCallback(
+  const handleProductEnter = useCallback(
     (index: number) => {
       if (index === items.length - 1) {
         handleAdd()
         return
       }
       const next = items[index + 1]
-      productRefs.current.get(next.key)?.focus()
+      const el = productRefs.current.get(next.key)
+      el?.focus()
+      el?.select()
     },
     [items, handleAdd]
   )
@@ -528,8 +516,8 @@ export function InventoryBuilder({
             <Badge $variant="accent">2 columnas fijas</Badge>
           </TitleRow>
           <HeadDesc>
-            Escribe el nombre de la tabla y agrega toda tu lista de productos con las
-            unidades existentes de cada uno.
+            Escribe el nombre de la tabla y agrega toda tu lista de productos. Las unidades de
+            cada producto se asignan despues, directamente en la tabla.
           </HeadDesc>
         </HeadText>
       </HeadRow>
@@ -550,6 +538,7 @@ export function InventoryBuilder({
           unidades
           <SchemaType>INTEGER</SchemaType>
         </SchemaCol>
+        <SchemaNote>Las unidades se asignan despues, en la tabla</SchemaNote>
       </SchemaStrip>
 
       <NameCard>
@@ -569,7 +558,7 @@ export function InventoryBuilder({
               id="inv-table-name"
               value={tableName}
               onChange={(e) => setTableName(e.target.value)}
-              placeholder="ej: inventario_bodega"
+              placeholder="ej: Inventario bodega #1"
               autoComplete="off"
               spellCheck={false}
               maxLength={120}
@@ -586,7 +575,7 @@ export function InventoryBuilder({
             <FieldError id="inv-name-error">{nameError}</FieldError>
           ) : (
             <FieldHint id="inv-name-hint">
-              Usa letras, numeros y guion bajo. Empieza con una letra o guion bajo.
+              Puedes usar letras, numeros, espacios y simbolos.
             </FieldHint>
           )}
         </Field>
@@ -605,22 +594,17 @@ export function InventoryBuilder({
             producto
             <TypeTag>TEXT</TypeTag>
           </ColHeadCell>
-          <ColHeadCell $align="right">
-            unidades
-            <TypeTag>INTEGER</TypeTag>
-          </ColHeadCell>
           <span />
         </ColHeader>
         <RowList>
           {items.map((item, i) => {
-            const prodErr = issueFor(item.key, 'producto')
-            const unitErr = issueFor(item.key, 'unidades')
-            const rowError = !!(prodErr || unitErr)
+            const prodErr = issueFor(item.key)
+            const rowError = !!prodErr
             return (
               <ItemRow key={item.key} $error={rowError} $delay={Math.min(i, 12) * 18}>
                 <RowIndex>
                   {rowError && (
-                    <RowWarn title={prodErr || unitErr || undefined}>
+                    <RowWarn title={prodErr || undefined}>
                       <AlertTriangle size={13} />
                     </RowWarn>
                   )}
@@ -636,7 +620,7 @@ export function InventoryBuilder({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault()
-                      unitsRefs.current.get(item.key)?.focus()
+                      handleProductEnter(i)
                     }
                   }}
                   placeholder={'producto_' + (i + 1)}
@@ -644,29 +628,6 @@ export function InventoryBuilder({
                   spellCheck={false}
                   aria-invalid={!!prodErr}
                   title={prodErr || undefined}
-                />
-                <UnitsInput
-                  ref={(el: HTMLInputElement | null) => {
-                    if (el) unitsRefs.current.set(item.key, el)
-                    else unitsRefs.current.delete(item.key)
-                  }}
-                  value={item.unidades}
-                  onChange={(e) =>
-                    updateItem(item.key, {
-                      unidades: e.target.value.replace(/[^0-9]/g, '').slice(0, 10)
-                    })
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleUnitsEnter(i)
-                    }
-                  }}
-                  placeholder="0"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-invalid={!!unitErr}
-                  title={unitErr || undefined}
                 />
                 <RemoveBtn
                   onClick={() => removeItem(item.key)}
@@ -686,14 +647,10 @@ export function InventoryBuilder({
         </AddRow>
         <Summary>
           <SummaryItem>
-            <SummaryNum key={'p-' + totals.products}>{totals.products}</SummaryNum>
-            {totals.products === 1 ? 'producto' : 'productos'}
+            <SummaryNum key={'p-' + productCount}>{productCount}</SummaryNum>
+            {productCount === 1 ? 'producto' : 'productos'}
           </SummaryItem>
-          <SummarySep />
-          <SummaryItem>
-            <SummaryNum key={'u-' + totals.units}>{totals.units}</SummaryNum>
-            {totals.units === 1 ? 'unidad' : 'unidades'} en total
-          </SummaryItem>
+          <SummaryHint>Cada producto se crea con 0 unidades</SummaryHint>
         </Summary>
       </ListCard>
 

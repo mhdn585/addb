@@ -1,20 +1,15 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import styled, { keyframes } from 'styled-components'
 import { ChevronDown, Type, Check, AlertTriangle } from 'lucide-react'
 import { Input, FieldHint } from '@/styles/components/Input'
 import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
 import { COLUMN_TYPES, IDENT_RE } from '@/utils/constants'
+import { focusNextField } from '@/hooks/useEnterNavigation'
 import type { ColumnType } from '@/types/table'
 
 const rowIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 `
 
 const FieldList = styled.div`
@@ -38,11 +33,9 @@ const FieldRow = styled.div<{ $open?: boolean; $error?: boolean; $delay: number 
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   animation: ${rowIn} 0.28s ease backwards;
   animation-delay: ${({ $delay }) => $delay}ms;
-
   &:hover {
     border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
   }
-
   &:focus-within {
     border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
     box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
@@ -68,7 +61,6 @@ const FieldInput = styled(Input)`
   border-radius: 0;
   font-family: ${({ theme }) => theme.mono};
   font-size: 13px;
-
   &:focus {
     box-shadow: none;
     border-color: transparent;
@@ -80,7 +72,6 @@ const FieldWarn = styled.span`
   align-items: center;
   flex-shrink: 0;
   color: ${({ theme }) => theme.danger};
-
   svg {
     width: 14px;
     height: 14px;
@@ -107,17 +98,14 @@ const TypeTrigger = styled.button<{ $open: boolean }>`
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
-
   svg {
     width: 14px;
     height: 14px;
   }
-
   &:hover {
     background: ${({ theme }) => theme.bgElev2};
     color: ${({ theme }) => theme.text};
   }
-
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.accent};
     outline-offset: -2px;
@@ -163,11 +151,9 @@ const TypeOption = styled.button<{ $selected: boolean }>`
   font-size: 12px;
   cursor: pointer;
   transition: background 0.08s ease;
-
   &:hover {
     background: ${({ theme }) => theme.bgHover};
   }
-
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.accent};
     outline-offset: -2px;
@@ -202,6 +188,7 @@ export function StepColumns({
   onFinish?: () => void
 }) {
   const typeEntries = Object.entries(COLUMN_TYPES) as [ColumnType, string][]
+  const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (openDropdownIndex === null) return
@@ -220,6 +207,21 @@ export function StepColumns({
     }
   }, [openDropdownIndex, onToggleDropdown])
 
+  const handleFieldKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== 'Enter') return
+      if (e.nativeEvent.isComposing) return
+      const target = e.target as HTMLElement
+      if (target.tagName === 'TEXTAREA') return
+      e.preventDefault()
+      const moved = focusNextField(target, listRef.current)
+      if (!moved && onFinish) {
+        onFinish()
+      }
+    },
+    [onFinish]
+  )
+
   const nameCounts = new Map<string, number>()
   for (const c of columns) {
     const key = c.name.trim().toLowerCase()
@@ -230,9 +232,10 @@ export function StepColumns({
     <BuilderCard>
       <BuilderTitle>Paso 3: Configurar columnas</BuilderTitle>
       <BuilderDesc>
-        Asigna un nombre y tipo de dato a cada columna. El tipo determina que valores puede almacenar.
+        Asigna un nombre y tipo de dato a cada columna. El tipo determina que valores puede
+        almacenar.
       </BuilderDesc>
-      <FieldList>
+      <FieldList ref={listRef}>
         {columns.map((col, i) => {
           const trimmed = col.name.trim()
           const key = trimmed.toLowerCase()
@@ -251,12 +254,7 @@ export function StepColumns({
               <FieldInput
                 value={col.name}
                 onChange={(e) => onNameChange(i, e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && onFinish) {
-                    e.preventDefault()
-                    onFinish()
-                  }
-                }}
+                onKeyDown={handleFieldKeyDown}
                 placeholder={'columna_' + (i + 1)}
                 autoComplete="off"
                 spellCheck={false}
@@ -311,7 +309,8 @@ export function StepColumns({
         })}
       </FieldList>
       <FieldHint>
-        Presiona <Kbd>Enter</Kbd> para finalizar
+        Presiona <Kbd>Enter</Kbd> para pasar a la siguiente columna. En la ultima, finaliza la
+        tabla.
       </FieldHint>
     </BuilderCard>
   )

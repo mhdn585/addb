@@ -2,6 +2,7 @@ import { create } from 'zustand'
 
 export type AppView = 'home' | 'database'
 export type DbPane = 'table' | 'empty' | 'builder' | 'overview' | 'type-select'
+export type BuilderKind = 'registro' | 'inventario' | null
 
 interface ModalAction {
   label: string
@@ -19,11 +20,14 @@ interface ModalState {
 interface UiState {
   currentView: AppView
   currentPane: DbPane
+  builderKind: BuilderKind
   sidebarWidth: number
   tableMenuOpen: boolean
   modal: ModalState
   setView: (view: AppView) => void
   setPane: (pane: DbPane) => void
+  openTypeSelect: () => void
+  setBuilderKind: (kind: BuilderKind) => void
   setSidebarWidth: (width: number) => void
   toggleTableMenu: () => void
   closeTableMenu: () => void
@@ -45,11 +49,14 @@ const getSavedWidth = (): number => {
 export const useUiStore = create<UiState>((set) => ({
   currentView: 'home',
   currentPane: 'empty',
+  builderKind: null,
   sidebarWidth: getSavedWidth(),
   tableMenuOpen: false,
   modal: { open: false, title: '', body: '', actions: [] },
   setView: (view) => set({ currentView: view }),
   setPane: (pane) => set({ currentPane: pane }),
+  openTypeSelect: () => set({ currentPane: 'type-select', builderKind: null }),
+  setBuilderKind: (kind) => set({ builderKind: kind }),
   setSidebarWidth: (width) => {
     const clamped = Math.max(180, Math.min(420, width))
     try {
