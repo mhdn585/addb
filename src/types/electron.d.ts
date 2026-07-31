@@ -7,6 +7,16 @@ export interface DbResetResult {
   removed: number
 }
 
+export interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+export interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
 export interface ElectronApi {
   db: {
     list: () => Promise<DbInfo[]>
@@ -25,6 +35,13 @@ export interface ElectronApi {
     insert: (dbName: string, tableName: string, rowData: RowData) => Promise<InsertResult>
     update: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<OkResult>
     remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
+  }
+  inventory: {
+    create: (
+      dbName: string,
+      tableName: string,
+      items: InventoryItemInput[]
+    ) => Promise<InventoryCreateResult>
   }
 }
 

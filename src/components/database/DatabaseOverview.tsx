@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import styled from 'styled-components'
 import { Table2, Eye, Plus } from 'lucide-react'
-import { useTableStore } from '@/stores/tableStore'
 import { useTable } from '@/hooks/useTable'
 import { useModal } from '@/hooks/useModal'
+import { useUiStore } from '@/stores/uiStore'
 import { Button } from '@/styles/components/Button'
 
 const PaneEl = styled.div`
@@ -110,14 +110,25 @@ const EmptyText = styled.p`
   max-width: 340px;
 `
 
-export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNewTable: () => void }) {
+export function DatabaseOverview({
+  dbName,
+  onNewTable
+}: {
+  dbName: string
+  onNewTable: () => void
+}) {
   const { tables, loading, fetchTables, setCurrentTable, dropTable } = useTable()
   const { confirm, closeModal } = useModal()
-  const currentTable = useTableStore((s) => s.currentTable)
+  const setPane = useUiStore((s) => s.setPane)
 
   useEffect(() => {
     if (dbName) fetchTables(dbName)
   }, [dbName, fetchTables])
+
+  const handleOpenTable = (tableName: string) => {
+    setCurrentTable(tableName)
+    setPane('table')
+  }
 
   const handleDropTable = (tableName: string) => {
     confirm(
@@ -146,7 +157,8 @@ export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNew
           <div>
             <EmptyTitle>Sin tablas</EmptyTitle>
             <EmptyText>
-              Esta base de datos no tiene tablas todavia. Crea tu primera tabla para empezar a organizar datos.
+              Esta base de datos no tiene tablas todavia. Crea tu primera tabla para empezar a
+              organizar datos.
             </EmptyText>
           </div>
           <Button $variant="primary" onClick={onNewTable}>
@@ -159,22 +171,37 @@ export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNew
       {tables.length > 0 && (
         <TableList>
           {tables.map((t) => (
-            <TableRow key={t.name} onClick={() => setCurrentTable(t.name)}>
+            <TableRow key={t.name} onClick={() => handleOpenTable(t.name)}>
               <TableIcon>
                 <Table2 size={20} strokeWidth={1.5} />
               </TableIcon>
               <TableInfo>
                 <TableName>{t.name}</TableName>
                 <TableMeta>
-                  {t.columns.length} {t.columns.length === 1 ? 'columna' : 'columnas'} · {t.rowCount} {t.rowCount === 1 ? 'registro' : 'registros'}
+                  {t.columns.length} {t.columns.length === 1 ? 'columna' : 'columnas'} ·{' '}
+                  {t.rowCount} {t.rowCount === 1 ? 'registro' : 'registros'}
                 </TableMeta>
               </TableInfo>
               <TableActions>
-                <Button $variant="primary" $size="sm" onClick={(e) => { e.stopPropagation(); setCurrentTable(t.name) }}>
+                <Button
+                  $variant="primary"
+                  $size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleOpenTable(t.name)
+                  }}
+                >
                   <Eye size={13} />
                   Abrir
                 </Button>
-                <Button $variant="danger" $size="sm" onClick={(e) => { e.stopPropagation(); handleDropTable(t.name) }}>
+                <Button
+                  $variant="danger"
+                  $size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDropTable(t.name)
+                  }}
+                >
                   Eliminar
                 </Button>
               </TableActions>

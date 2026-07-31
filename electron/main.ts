@@ -3,6 +3,7 @@ import path from 'path'
 import { ensureDbDir } from './ipc/sqlite/connection'
 import { registerDbHandlers } from './ipc/handlers/db.handlers'
 import { registerTableHandlers } from './ipc/handlers/table.handlers'
+import { registerInventoryHandlers } from './ipc/handlers/inventory.handlers'
 import { registerRecordHandlers } from './ipc/handlers/record.handlers'
 import { registerThemeHandlers } from './ipc/handlers/theme.handlers'
 
@@ -56,12 +57,11 @@ app.disableHardwareAcceleration()
 
 app.whenReady().then(() => {
   ensureDbDir()
-
   registerDbHandlers()
   registerTableHandlers()
+  registerInventoryHandlers()
   registerRecordHandlers()
   registerThemeHandlers()
-
   createWindow()
 
   app.on('activate', () => {

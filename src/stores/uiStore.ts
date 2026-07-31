@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 export type AppView = 'home' | 'database'
-export type DbPane = 'table' | 'empty' | 'builder' | 'overview'
+export type DbPane = 'table' | 'empty' | 'builder' | 'overview' | 'type-select'
 
 interface ModalAction {
   label: string
@@ -22,7 +22,6 @@ interface UiState {
   sidebarWidth: number
   tableMenuOpen: boolean
   modal: ModalState
-
   setView: (view: AppView) => void
   setPane: (pane: DbPane) => void
   setSidebarWidth: (width: number) => void
@@ -49,19 +48,17 @@ export const useUiStore = create<UiState>((set) => ({
   sidebarWidth: getSavedWidth(),
   tableMenuOpen: false,
   modal: { open: false, title: '', body: '', actions: [] },
-
   setView: (view) => set({ currentView: view }),
   setPane: (pane) => set({ currentPane: pane }),
-
   setSidebarWidth: (width) => {
     const clamped = Math.max(180, Math.min(420, width))
-    try { localStorage.setItem('gestorDbSidebarWidth', String(clamped)) } catch {}
+    try {
+      localStorage.setItem('gestorDbSidebarWidth', String(clamped))
+    } catch {}
     set({ sidebarWidth: clamped })
   },
-
   toggleTableMenu: () => set((s) => ({ tableMenuOpen: !s.tableMenuOpen })),
   closeTableMenu: () => set({ tableMenuOpen: false }),
-
   openModal: (title, body, actions) =>
     set({ modal: { open: true, title, body, actions } }),
   closeModal: () =>
