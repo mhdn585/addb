@@ -35,7 +35,6 @@ const IssueMsg = styled.span`
   gap: 6px;
   font-size: 12px;
   color: ${({ theme }) => theme.textDim};
-
   svg {
     width: 14px;
     height: 14px;
@@ -46,7 +45,6 @@ const IssueMsg = styled.span`
 
 const Spinner = styled(Loader2)`
   animation: builderSpin 0.8s linear infinite;
-
   @keyframes builderSpin {
     from {
       transform: rotate(0deg);
@@ -84,7 +82,7 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
     setOpenDropdown
   } = useBuilderStore()
   const [submitting, setSubmitting] = useState(false)
-  const { createTable } = useTable()
+  const { createTable, setCurrentTable } = useTable()
 
   useEffect(() => {
     useBuilderStore.getState().reset()
@@ -103,6 +101,7 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
   const namedColumns = trimmedColNames.filter((n) => n.length > 0)
   const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
   const hasDuplicates = namedColumns.length !== uniqueNames.size
+
   const validColumns =
     columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
 
@@ -137,11 +136,22 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
     }))
     try {
       await createTable(dbName, trimmedName, cols)
+      setCurrentTable(trimmedName)
       onDone()
     } catch {
       setSubmitting(false)
     }
-  }, [validName, validColumns, submitting, columns, dbName, trimmedName, createTable, onDone])
+  }, [
+    validName,
+    validColumns,
+    submitting,
+    columns,
+    dbName,
+    trimmedName,
+    createTable,
+    setCurrentTable,
+    onDone
+  ])
 
   return (
     <BuilderWrap>
@@ -182,7 +192,11 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
               <ArrowRight size={14} />
             </Button>
           ) : (
-            <Button $variant="primary" onClick={handleFinish} disabled={!validColumns || submitting}>
+            <Button
+              $variant="primary"
+              onClick={handleFinish}
+              disabled={!validColumns || submitting}
+            >
               {submitting ? <Spinner size={15} /> : <Check size={15} />}
               {submitting ? 'Creando...' : 'Crear tabla'}
             </Button>

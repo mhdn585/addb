@@ -8,6 +8,7 @@ import { useDb } from '@/hooks/useDb'
 import { useModal } from '@/hooks/useModal'
 import { useUiStore } from '@/stores/uiStore'
 import { useDbStore } from '@/stores/dbStore'
+import { useTableStore } from '@/stores/tableStore'
 import { api } from '@/services/api'
 import { fmtBytes, fmtDate } from '@/utils/format'
 
@@ -456,6 +457,7 @@ export function HomeView() {
   const resetConfirmed = resetWord.trim().toUpperCase() === RESET_WORD
 
   const handleOpen = (name: string) => {
+    useTableStore.getState().reset()
     setCurrentDb(name)
     setView('database')
   }

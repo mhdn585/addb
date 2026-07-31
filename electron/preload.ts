@@ -49,6 +49,16 @@ export interface InsertResult {
   id: number
 }
 
+export interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+export interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
 export interface ElectronApi {
   db: {
     list: () => Promise<DbListEntry[]>
@@ -67,6 +77,13 @@ export interface ElectronApi {
     insert: (dbName: string, tableName: string, rowData: Record<string, unknown>) => Promise<InsertResult>
     update: (dbName: string, tableName: string, id: number, rowData: Record<string, unknown>) => Promise<OkResult>
     remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
+  }
+  inventory: {
+    create: (
+      dbName: string,
+      tableName: string,
+      items: InventoryItemInput[]
+    ) => Promise<InventoryCreateResult>
   }
 }
 
@@ -94,6 +111,10 @@ const api: ElectronApi = {
       ipcRenderer.invoke('record:update', dbName, tableName, id, rowData),
     remove: (dbName: string, tableName: string, id: number) =>
       ipcRenderer.invoke('record:delete', dbName, tableName, id)
+  },
+  inventory: {
+    create: (dbName: string, tableName: string, items: InventoryItemInput[]) =>
+      ipcRenderer.invoke('inventory:create', dbName, tableName, items)
   }
 }
 

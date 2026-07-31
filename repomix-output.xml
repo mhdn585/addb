@@ -32,7 +32,7 @@ The content is organized as follows:
 <notes>
 - Some files may have been excluded based on .gitignore rules and Repomix's configuration
 - Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
-- Files matching these patterns are excluded: r.txt**, promts/**
+- Files matching these patterns are excluded: promts/**
 - Files matching patterns in .gitignore are excluded
 - Files matching default ignore patterns are excluded
 - Files are sorted by Git change count (files with more changes are at the bottom)
@@ -45,6 +45,7 @@ electron/
   ipc/
     handlers/
       db.handlers.ts
+      inventory.handlers.ts
       record.handlers.ts
       table.handlers.ts
       theme.handlers.ts
@@ -61,9 +62,11 @@ src/
   components/
     builder/
       BuilderStyles.tsx
+      InventoryBuilder.tsx
       StepColumns.tsx
       StepCount.tsx
       StepName.tsx
+      StepTypeSelect.tsx
       TableBuilder.tsx
     common/
       Breadcrumb.tsx
@@ -86,6 +89,7 @@ src/
       TableViewer.tsx
   hooks/
     useDb.ts
+    useInventory.ts
     useKeyboard.ts
     useModal.ts
     useResize.ts
@@ -96,9 +100,11 @@ src/
   stores/
     builderStore.ts
     dbStore.ts
+    inventoryStore.ts
     tableStore.ts
     toastStore.ts
     uiStore.ts
+    uiStores.ts
   styles/
     components/
       Button.ts
@@ -111,6 +117,7 @@ src/
   types/
     database.ts
     electron.d.ts
+    inventory.ts
     record.ts
     table.ts
   utils/
@@ -130,6 +137,1648 @@ tsconfig.web.json
 
 <files>
 This section contains the contents of the repository's files.
+
+<file path="electron/ipc/handlers/inventory.handlers.ts">
+import { ipcMain } from 'electron'
+import { openDb, closeDb, all, run, escapeIdent } from '../sqlite/queries'
+import { ensureMetaTable, registerRowMeta } from '../schema/meta'
+import { IDENT_RE } from '../schema/types'
+
+interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+interface NormalizedInventoryItem {
+  producto: string
+  unidades: number
+}
+
+interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
+const MAX_ITEMS = 10000
+const MAX_PRODUCT_LENGTH = 500
+
+const INVENTORY_COLUMNS = [
+  { name: 'producto', type: 'TEXT' },
+  { name: 'unidades', type: 'INTEGER' }
+]
+
+function normalizeItems(items: unknown): NormalizedInventoryItem[] {
+  if (!Array.isArray(items)) {
+    throw new Error('Debe proporcionar la lista de productos.')
+  }
+
+  if (items.length === 0) {
+    throw new Error('Debe agregar al menos un producto.')
+  }
+
+  if (items.length > MAX_ITEMS) {
+    throw new Error(
+      'La lista de productos es demasiado grande. Use ' + MAX_ITEMS + ' productos o menos.'
+    )
+  }
+
+  const normalized: NormalizedInventoryItem[] = []
+
+  for (const item of items as InventoryItemInput[]) {
+    if (!item || typeof item !== 'object') {
+      throw new Error('Cada producto debe ser un objeto con nombre y unidades.')
+    }
+
+    const producto = typeof item.producto === 'string' ? item.producto.trim() : ''
+
+    if (!producto) {
+      throw new Error('Hay productos sin nombre.')
+    }
+
+    if (producto.length > MAX_PRODUCT_LENGTH) {
+      throw new Error(
+        'El nombre del producto "' +
+          producto.slice(0, 40) +
+          '..." es demasiado largo. Use ' +
+          MAX_PRODUCT_LENGTH +
+          ' caracteres o menos.'
+      )
+    }
+
+    const unidades = item.unidades
+
+    if (typeof unidades !== 'number' || !Number.isInteger(unidades)) {
+      throw new Error('Unidades invalidas para el producto "' + producto + '".')
+    }
+
+    if (unidades < 0) {
+      throw new Error('Las unidades no pueden ser negativas para el producto "' + producto + '".')
+    }
+
+    normalized.push({ producto, unidades })
+  }
+
+  return normalized
+}
+
+export function registerInventoryHandlers(): void {
+  ipcMain.handle(
+    'inventory:create',
+    async (
+      _evt,
+      dbName: string,
+      tableName: string,
+      items: InventoryItemInput[]
+    ): Promise<InventoryCreateResult> => {
+      if (!tableName || !IDENT_RE.test(tableName)) {
+        throw new Error(
+          'Nombre de tabla invalido. Debe iniciar con letra o guion bajo y contener solo letras, numeros y guion bajo.'
+        )
+      }
+
+      const normalized = normalizeItems(items)
+
+      const { dbPath } = await import('../sqlite/connection')
+      const filePath = dbPath(dbName)
+      const db = await openDb(filePath)
+
+      try {
+        const exists = await all<{ name: string }>(
+          db,
+          "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+          [tableName]
+        )
+
+        if (exists.length > 0) {
+          throw new Error('Ya existe una tabla con ese nombre.')
+        }
+
+        const sql =
+          'CREATE TABLE ' +
+          escapeIdent(tableName) +
+          ' (id INTEGER PRIMARY KEY AUTOINCREMENT, producto TEXT, unidades INTEGER)'
+
+        await run(db, sql)
+        await ensureMetaTable(db)
+        await registerRowMeta(db, tableName, INVENTORY_COLUMNS)
+
+        await run(db, 'BEGIN TRANSACTION')
+
+        try {
+          for (const item of normalized) {
+            await run(
+              db,
+              'INSERT INTO ' + escapeIdent(tableName) + ' (producto, unidades) VALUES (?, ?)',
+              [item.producto, item.unidades]
+            )
+          }
+
+          await run(db, 'COMMIT')
+        } catch (err) {
+          await run(db, 'ROLLBACK').catch(() => undefined)
+          throw err
+        }
+
+        return { ok: true, inserted: normalized.length }
+      } finally {
+        await closeDb(db)
+      }
+    }
+  )
+}
+</file>
+
+<file path="src/components/builder/InventoryBuilder.tsx">
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import styled, { keyframes } from 'styled-components'
+import {
+  Package,
+  Key,
+  Plus,
+  Trash2,
+  Check,
+  AlertTriangle,
+  ArrowLeft,
+  Loader2
+} from 'lucide-react'
+import { BuilderWrap, BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
+import { Input, Field, FieldLabel, FieldHint, FieldError } from '@/styles/components/Input'
+import { Badge } from '@/styles/components/Misc'
+import { Button } from '@/styles/components/Button'
+import { useInventory } from '@/hooks/useInventory'
+import { evaluateInventoryDraft } from '@/stores/inventoryStore'
+
+const cardIn = keyframes`
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+`
+
+const rowIn = keyframes`
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+`
+
+const popIn = keyframes`
+  from { opacity: 0.35; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+`
+
+const spin = keyframes`
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+`
+
+const Spinner = styled(Loader2)`
+  animation: ${spin} 0.8s linear infinite;
+`
+
+const HeadRow = styled.div`
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+`
+
+const HeadIcon = styled.div`
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.okDim};
+  color: ${({ theme }) => theme.ok};
+  flex-shrink: 0;
+  animation: ${cardIn} 0.3s ease backwards;
+`
+
+const HeadText = styled.div`
+  min-width: 0;
+  flex: 1;
+`
+
+const TitleRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+`
+
+const HeadDesc = styled(BuilderDesc)`
+  margin-bottom: 0;
+`
+
+const SchemaStrip = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: ${({ theme }) => theme.bgElev};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11.5px;
+  animation: ${cardIn} 0.3s ease backwards;
+  animation-delay: 40ms;
+`
+
+const SchemaCol = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: ${({ theme }) => theme.text};
+  svg {
+    width: 11px;
+    height: 11px;
+    color: ${({ theme }) => theme.warn};
+  }
+`
+
+const SchemaType = styled.span`
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  color: ${({ theme }) => theme.textDim};
+  background: ${({ theme }) => theme.bgHover};
+  border-radius: 3px;
+  padding: 1px 5px;
+`
+
+const SchemaSep = styled.span`
+  color: ${({ theme }) => theme.textDim};
+  opacity: 0.4;
+`
+
+const NameCard = styled(BuilderCard)`
+  animation-delay: 80ms;
+`
+
+const InputWrap = styled.div`
+  position: relative;
+`
+
+const NameInput = styled(Input)`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 14px;
+  padding-right: 40px;
+`
+
+const ValidIcon = styled.span<{ $show: boolean }>`
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  color: ${({ theme }) => theme.ok};
+  opacity: ${({ $show }) => ($show ? 1 : 0)};
+  transform: translateY(-50%) scale(${({ $show }) => ($show ? 1 : 0.5)});
+  transition:
+    opacity 0.2s ease,
+    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+`
+
+const ListCard = styled(BuilderCard)`
+  margin-top: 14px;
+  animation-delay: 120ms;
+`
+
+const ListHead = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+`
+
+const ListTitle = styled.h3`
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
+`
+
+const ListCount = styled.span`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const ColHeader = styled.div`
+  display: grid;
+  grid-template-columns: 34px 1fr 110px 34px;
+  gap: 10px;
+  padding: 0 8px 8px;
+  @media (max-width: 520px) {
+    grid-template-columns: 28px 1fr 84px 30px;
+  }
+`
+
+const ColHeadCell = styled.span<{ $align?: 'right' }>`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: ${({ $align }) => ($align === 'right' ? 'flex-end' : 'flex-start')};
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const TypeTag = styled.span`
+  font-size: 8.5px;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: ${({ theme }) => theme.accentDim};
+  color: ${({ theme }) => theme.accent};
+`
+
+const RowList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`
+
+const ItemRow = styled.div<{ $error: boolean; $delay: number }>`
+  display: grid;
+  grid-template-columns: 34px 1fr 110px 34px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ $error, theme }) => ($error ? theme.danger : theme.borderSoft)};
+  border-radius: 8px;
+  animation: ${rowIn} 0.25s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  &:focus-within {
+    border-color: ${({ $error, theme }) => ($error ? theme.danger : theme.accent)};
+    box-shadow: 0 0 0 3px ${({ $error, theme }) => ($error ? theme.dangerDim : theme.accentDim)};
+  }
+  @media (max-width: 520px) {
+    grid-template-columns: 28px 1fr 84px 30px;
+  }
+`
+
+const RowIndex = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 11px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const RowWarn = styled.span`
+  display: flex;
+  align-items: center;
+  color: ${({ theme }) => theme.danger};
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+`
+
+const RowInput = styled(Input)`
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 8px 2px;
+  font-size: 13px;
+  &:focus {
+    box-shadow: none;
+    border-color: transparent;
+  }
+`
+
+const UnitsInput = styled(RowInput)`
+  font-family: ${({ theme }) => theme.mono};
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+`
+
+const RemoveBtn = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: ${({ theme }) => theme.textDim};
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 0.12s ease,
+    background 0.12s ease,
+    color 0.12s ease;
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+  &:hover {
+    background: ${({ theme }) => theme.dangerDim};
+    color: ${({ theme }) => theme.danger};
+  }
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+  ${ItemRow}:hover & {
+    opacity: 1;
+  }
+`
+
+const AddRow = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  background: transparent;
+  border: 1px dashed ${({ theme }) => theme.border};
+  border-radius: 8px;
+  color: ${({ theme }) => theme.textDim};
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+  svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  &:hover {
+    border-color: ${({ theme }) => theme.accent};
+    color: ${({ theme }) => theme.accent};
+    background: ${({ theme }) => theme.accentDim};
+    svg {
+      transform: rotate(90deg);
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: 2px;
+  }
+`
+
+const Summary = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: ${({ theme }) => theme.bgElev2};
+  border: 1px solid ${({ theme }) => theme.borderSoft};
+  border-radius: 8px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const SummaryItem = styled.span`
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+`
+
+const SummaryNum = styled.span`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: ${({ theme }) => theme.accent};
+  animation: ${popIn} 0.18s ease;
+`
+
+const SummarySep = styled.span`
+  width: 1px;
+  height: 14px;
+  background: ${({ theme }) => theme.borderSoft};
+`
+
+const ActionsBar = styled.div`
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 20px;
+  padding: 16px 4px 8px;
+  background: linear-gradient(
+    to top,
+    ${({ theme }) => theme.bg} 55%,
+    ${({ theme }) => theme.bg}00 100%
+  );
+`
+
+const ActionsRight = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`
+
+const IssueMsg = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+  svg {
+    width: 14px;
+    height: 14px;
+    color: ${({ theme }) => theme.warn};
+    flex-shrink: 0;
+  }
+`
+
+export function InventoryBuilder({
+  dbName,
+  onBack,
+  onDone
+}: {
+  dbName: string
+  onBack: () => void
+  onDone: () => void
+}) {
+  const {
+    tableName,
+    items,
+    submitting,
+    setTableName,
+    addItem,
+    removeItem,
+    updateItem,
+    createInventory,
+    reset
+  } = useInventory()
+
+  const productRefs = useRef(new Map<number, HTMLInputElement>())
+  const unitsRefs = useRef(new Map<number, HTMLInputElement>())
+  const focusNewest = useRef(false)
+  const prevCount = useRef(items.length)
+
+  useEffect(() => {
+    reset()
+  }, [reset])
+
+  useEffect(() => {
+    if (focusNewest.current && items.length > prevCount.current) {
+      const last = items[items.length - 1]
+      productRefs.current.get(last.key)?.focus()
+      focusNewest.current = false
+    }
+    prevCount.current = items.length
+  }, [items])
+
+  const evaluation = evaluateInventoryDraft(tableName, items)
+  const nameError = evaluation.nameError
+  const trimmedName = tableName.trim()
+  const nameValid = trimmedName.length > 0 && !nameError
+
+  const totals = useMemo(() => {
+    let products = 0
+    let units = 0
+    for (const item of items) {
+      if (item.producto.trim()) products++
+      const raw = item.unidades.trim()
+      if (/^\d+$/.test(raw)) units += parseInt(raw, 10)
+    }
+    return { products, units }
+  }, [items])
+
+  const issueFor = useCallback(
+    (key: number, field: 'producto' | 'unidades'): string | null => {
+      const found = evaluation.itemIssues.find((i) => i.key === key && i.field === field)
+      return found ? found.message : null
+    },
+    [evaluation.itemIssues]
+  )
+
+  const handleAdd = useCallback(() => {
+    focusNewest.current = true
+    addItem()
+  }, [addItem])
+
+  const handleUnitsEnter = useCallback(
+    (index: number) => {
+      if (index === items.length - 1) {
+        handleAdd()
+        return
+      }
+      const next = items[index + 1]
+      productRefs.current.get(next.key)?.focus()
+    },
+    [items, handleAdd]
+  )
+
+  const handleCreate = useCallback(async () => {
+    if (!evaluation.canSubmit || submitting) return
+    try {
+      await createInventory(dbName)
+      onDone()
+    } catch {}
+  }, [evaluation.canSubmit, submitting, createInventory, dbName, onDone])
+
+  let issueMsg: string | null = null
+  if (nameError) {
+    issueMsg = nameError
+  } else if (evaluation.itemIssues.length > 0) {
+    issueMsg = 'Hay campos marcados por revisar en la lista.'
+  } else if (!evaluation.canSubmit) {
+    issueMsg = 'Completa el nombre y al menos un producto.'
+  }
+
+  return (
+    <BuilderWrap>
+      <HeadRow>
+        <HeadIcon>
+          <Package size={22} strokeWidth={1.6} />
+        </HeadIcon>
+        <HeadText>
+          <TitleRow>
+            <BuilderTitle>Crear tabla de inventario</BuilderTitle>
+            <Badge $variant="accent">2 columnas fijas</Badge>
+          </TitleRow>
+          <HeadDesc>
+            Escribe el nombre de la tabla y agrega toda tu lista de productos con las
+            unidades existentes de cada uno.
+          </HeadDesc>
+        </HeadText>
+      </HeadRow>
+
+      <SchemaStrip aria-label="Estructura fija de la tabla">
+        <SchemaCol>
+          <Key size={11} />
+          id
+          <SchemaType>PK</SchemaType>
+        </SchemaCol>
+        <SchemaSep>·</SchemaSep>
+        <SchemaCol>
+          producto
+          <SchemaType>TEXT</SchemaType>
+        </SchemaCol>
+        <SchemaSep>·</SchemaSep>
+        <SchemaCol>
+          unidades
+          <SchemaType>INTEGER</SchemaType>
+        </SchemaCol>
+      </SchemaStrip>
+
+      <NameCard>
+        <Field>
+          <FieldLabel htmlFor="inv-table-name">
+            Nombre de la tabla
+            {trimmedName === '' ? (
+              <Badge>Obligatorio</Badge>
+            ) : nameValid ? (
+              <Badge $variant="accent">Valido</Badge>
+            ) : (
+              <Badge $variant="danger">Invalido</Badge>
+            )}
+          </FieldLabel>
+          <InputWrap>
+            <NameInput
+              id="inv-table-name"
+              value={tableName}
+              onChange={(e) => setTableName(e.target.value)}
+              placeholder="ej: inventario_bodega"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={120}
+              autoFocus
+              $error={!!nameError}
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? 'inv-name-error' : 'inv-name-hint'}
+            />
+            <ValidIcon $show={nameValid}>
+              <Check size={16} strokeWidth={3} />
+            </ValidIcon>
+          </InputWrap>
+          {nameError ? (
+            <FieldError id="inv-name-error">{nameError}</FieldError>
+          ) : (
+            <FieldHint id="inv-name-hint">
+              Usa letras, numeros y guion bajo. Empieza con una letra o guion bajo.
+            </FieldHint>
+          )}
+        </Field>
+      </NameCard>
+
+      <ListCard>
+        <ListHead>
+          <ListTitle>Productos del inventario</ListTitle>
+          <ListCount>
+            {items.length} {items.length === 1 ? 'fila' : 'filas'}
+          </ListCount>
+        </ListHead>
+        <ColHeader aria-hidden="true">
+          <span />
+          <ColHeadCell>
+            producto
+            <TypeTag>TEXT</TypeTag>
+          </ColHeadCell>
+          <ColHeadCell $align="right">
+            unidades
+            <TypeTag>INTEGER</TypeTag>
+          </ColHeadCell>
+          <span />
+        </ColHeader>
+        <RowList>
+          {items.map((item, i) => {
+            const prodErr = issueFor(item.key, 'producto')
+            const unitErr = issueFor(item.key, 'unidades')
+            const rowError = !!(prodErr || unitErr)
+            return (
+              <ItemRow key={item.key} $error={rowError} $delay={Math.min(i, 12) * 18}>
+                <RowIndex>
+                  {rowError && (
+                    <RowWarn title={prodErr || unitErr || undefined}>
+                      <AlertTriangle size={13} />
+                    </RowWarn>
+                  )}
+                  {i + 1}.
+                </RowIndex>
+                <RowInput
+                  ref={(el: HTMLInputElement | null) => {
+                    if (el) productRefs.current.set(item.key, el)
+                    else productRefs.current.delete(item.key)
+                  }}
+                  value={item.producto}
+                  onChange={(e) => updateItem(item.key, { producto: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      unitsRefs.current.get(item.key)?.focus()
+                    }
+                  }}
+                  placeholder={'producto_' + (i + 1)}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={!!prodErr}
+                  title={prodErr || undefined}
+                />
+                <UnitsInput
+                  ref={(el: HTMLInputElement | null) => {
+                    if (el) unitsRefs.current.set(item.key, el)
+                    else unitsRefs.current.delete(item.key)
+                  }}
+                  value={item.unidades}
+                  onChange={(e) =>
+                    updateItem(item.key, {
+                      unidades: e.target.value.replace(/[^0-9]/g, '').slice(0, 10)
+                    })
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleUnitsEnter(i)
+                    }
+                  }}
+                  placeholder="0"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-invalid={!!unitErr}
+                  title={unitErr || undefined}
+                />
+                <RemoveBtn
+                  onClick={() => removeItem(item.key)}
+                  aria-label={'Quitar producto ' + (i + 1)}
+                  title="Quitar fila"
+                >
+                  <Trash2 size={14} />
+                </RemoveBtn>
+              </ItemRow>
+            )
+          })}
+        </RowList>
+        <AddRow onClick={handleAdd}>
+          <Plus size={15} />
+          Agregar producto
+          <Kbd>Enter</Kbd>
+        </AddRow>
+        <Summary>
+          <SummaryItem>
+            <SummaryNum key={'p-' + totals.products}>{totals.products}</SummaryNum>
+            {totals.products === 1 ? 'producto' : 'productos'}
+          </SummaryItem>
+          <SummarySep />
+          <SummaryItem>
+            <SummaryNum key={'u-' + totals.units}>{totals.units}</SummaryNum>
+            {totals.units === 1 ? 'unidad' : 'unidades'} en total
+          </SummaryItem>
+        </Summary>
+      </ListCard>
+
+      <ActionsBar>
+        <Button $variant="ghost" onClick={onBack} disabled={submitting}>
+          <ArrowLeft size={14} />
+          Tipo de tabla
+        </Button>
+        <ActionsRight>
+          {issueMsg && (
+            <IssueMsg>
+              <AlertTriangle size={14} />
+              {issueMsg}
+            </IssueMsg>
+          )}
+          <Button
+            $variant="primary"
+            onClick={handleCreate}
+            disabled={!evaluation.canSubmit || submitting}
+          >
+            {submitting ? <Spinner size={15} /> : <Check size={15} />}
+            {submitting ? 'Creando...' : 'Crear inventario'}
+          </Button>
+        </ActionsRight>
+      </ActionsBar>
+    </BuilderWrap>
+  )
+}
+</file>
+
+<file path="src/components/builder/StepTypeSelect.tsx">
+import { useCallback, useEffect, useState } from 'react'
+import styled, { keyframes } from 'styled-components'
+import { Table2, Package, ArrowRight, Check } from 'lucide-react'
+import { BuilderWrap, Kbd } from './BuilderStyles'
+
+export type TableKind = 'registro' | 'inventario'
+
+interface TypeOption {
+  kind: TableKind
+  title: string
+  desc: string
+  features: string[]
+  tone: 'accent' | 'ok'
+}
+
+const TYPE_OPTIONS: TypeOption[] = [
+  {
+    kind: 'registro',
+    title: 'Registro',
+    desc: 'Tabla clasica con las columnas que tu definas. Un asistente te guia por nombre, cantidad de columnas y tipos de dato.',
+    features: ['Columnas a tu medida', 'Tipo de dato por campo', 'Asistente paso a paso'],
+    tone: 'accent'
+  },
+  {
+    kind: 'inventario',
+    title: 'Inventario',
+    desc: 'Tabla fija con columna de producto y columna de unidades. Agrega todo tu inventario en una sola pantalla.',
+    features: ['Producto y unidades', 'Carga toda tu lista de una vez', 'Lista para usar de inmediato'],
+    tone: 'ok'
+  }
+]
+
+const KIND_ICONS: Record<TableKind, typeof Table2> = {
+  registro: Table2,
+  inventario: Package
+}
+
+const SAMPLE_CHIPS = ['id', 'nombre', 'precio', 'activo']
+
+const SAMPLE_INVENTORY = [
+  { producto: 'Tornillo 8 mm', unidades: '120' },
+  { producto: 'Cinta aislante', unidades: '36' },
+  { producto: 'Taladro percutor', unidades: '4' }
+]
+
+const cardIn = keyframes`
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+`
+
+const rowIn = keyframes`
+  from { opacity: 0; transform: translateX(-5px); }
+  to { opacity: 1; transform: none; }
+`
+
+const SelectHeader = styled.header`
+  margin-bottom: 22px;
+`
+
+const Overline = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.accent};
+  &::before {
+    content: '';
+    width: 18px;
+    height: 2px;
+    border-radius: 1px;
+    background: ${({ theme }) => theme.accent};
+  }
+`
+
+const SelectTitle = styled.h2`
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: ${({ theme }) => theme.text};
+`
+
+const SelectDesc = styled.p`
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const TypeGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+`
+
+const TypeCard = styled.button<{ $selected: boolean; $delay: number }>`
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px;
+  text-align: left;
+  background: ${({ theme }) => theme.bgElev};
+  border: 1px solid ${({ $selected, theme }) => ($selected ? theme.accent : theme.border)};
+  border-radius: 10px;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease,
+    background 0.18s ease;
+  animation: ${cardIn} 0.32s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+  box-shadow: ${({ $selected, theme }) =>
+    $selected
+      ? `0 0 0 3px ${theme.accentDim}, 0 6px 18px rgba(0, 0, 0, 0.08)`
+      : '0 1px 3px rgba(0, 0, 0, 0.05)'};
+  &:hover {
+    border-color: ${({ theme }) => theme.accent};
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim}, 0 10px 24px rgba(0, 0, 0, 0.1);
+  }
+  &:active {
+    transform: translateY(-1px) scale(0.995);
+  }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: 2px;
+  }
+`
+
+const SelectBadge = styled.span<{ $show: boolean }>`
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: ${({ theme }) => theme.accent};
+  color: #ffffff;
+  opacity: ${({ $show }) => ($show ? 1 : 0)};
+  transform: scale(${({ $show }) => ($show ? 1 : 0.4)});
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+`
+
+const CardIcon = styled.div<{ $tone: 'accent' | 'ok' }>`
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+  background: ${({ $tone, theme }) => ($tone === 'accent' ? theme.accentDim : theme.okDim)};
+  color: ${({ $tone, theme }) => ($tone === 'accent' ? theme.accent : theme.ok)};
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+  ${TypeCard}:hover & {
+    transform: scale(1.1) rotate(-4deg);
+  }
+`
+
+const CardTitle = styled.h3`
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: ${({ theme }) => theme.text};
+`
+
+const CardDesc = styled.p`
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const FeatureList = styled.ul`
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+`
+
+const FeatureItem = styled.li`
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: ${({ theme }) => theme.textDim};
+  svg {
+    width: 12px;
+    height: 12px;
+    color: ${({ theme }) => theme.ok};
+    flex-shrink: 0;
+  }
+`
+
+const ChipRow = styled.div`
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+`
+
+const Chip = styled.span<{ $delay: number }>`
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 10.5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: ${({ theme }) => theme.bgHover};
+  border: 1px solid ${({ theme }) => theme.borderSoft};
+  color: ${({ theme }) => theme.textDim};
+  animation: ${rowIn} 0.3s ease backwards;
+  animation-delay: ${({ $delay }) => $delay}ms;
+`
+
+const MiniTable = styled.div`
+  margin-top: 14px;
+  width: 100%;
+  border: 1px solid ${({ theme }) => theme.borderSoft};
+  border-radius: 6px;
+  overflow: hidden;
+  background: ${({ theme }) => theme.bg};
+`
+
+const MiniRow = styled.div<{ $head?: boolean; $delay?: number }>`
+  display: grid;
+  grid-template-columns: 1fr 58px;
+  align-items: center;
+  padding: 4px 10px;
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: ${({ $head, theme }) => ($head ? theme.textDim : theme.text)};
+  background: ${({ $head, theme }) => ($head ? theme.bgElev2 : 'transparent')};
+  border-bottom: 1px solid ${({ theme }) => theme.borderSoft};
+  animation: ${rowIn} 0.3s ease backwards;
+  animation-delay: ${({ $delay }) => $delay ?? 0}ms;
+  &:last-child {
+    border-bottom: none;
+  }
+  ${({ $head }) =>
+    $head &&
+    `
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-size: 9px;
+    font-weight: 600;
+  `}
+`
+
+const MiniNum = styled.span`
+  text-align: right;
+  font-weight: 600;
+  color: ${({ theme }) => theme.accent};
+`
+
+const CardFoot = styled.div`
+  margin-top: 16px;
+  padding-top: 12px;
+  width: 100%;
+  border-top: 1px solid ${({ theme }) => theme.borderSoft};
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+`
+
+const GoHint = styled.span<{ $selected: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: ${({ $selected, theme }) => ($selected ? theme.accent : theme.textDim)};
+  svg {
+    width: 13px;
+    height: 13px;
+    transition: transform 0.15s ease;
+  }
+  ${TypeCard}:hover & svg {
+    transform: translateX(3px);
+  }
+`
+
+const TypeHint = styled.p`
+  margin: 18px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+export function StepTypeSelect({ onSelect }: { onSelect: (kind: TableKind) => void }) {
+  const [selected, setSelected] = useState<TableKind>('registro')
+
+  const handleKey = useCallback(
+    (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSelected('registro')
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        setSelected('inventario')
+      } else if (e.key === 'Enter') {
+        if (target.closest('button')) return
+        e.preventDefault()
+        onSelect(selected)
+      } else if (e.key === '1') {
+        onSelect('registro')
+      } else if (e.key === '2') {
+        onSelect('inventario')
+      }
+    },
+    [selected, onSelect]
+  )
+
+  useEffect(() => {
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [handleKey])
+
+  return (
+    <BuilderWrap>
+      <SelectHeader>
+        <Overline>Nueva tabla</Overline>
+        <SelectTitle>Que tipo de tabla quieres crear?</SelectTitle>
+        <SelectDesc>
+          Elige como se va a estructurar la informacion. Puedes cambiar de opcion con las
+          flechas del teclado o haciendo clic.
+        </SelectDesc>
+      </SelectHeader>
+      <TypeGrid role="radiogroup" aria-label="Tipo de tabla">
+        {TYPE_OPTIONS.map((opt, i) => {
+          const KindIcon = KIND_ICONS[opt.kind]
+          const isSelected = selected === opt.kind
+          return (
+            <TypeCard
+              key={opt.kind}
+              $selected={isSelected}
+              $delay={i * 70}
+              role="radio"
+              aria-checked={isSelected}
+              onMouseEnter={() => setSelected(opt.kind)}
+              onClick={() => onSelect(opt.kind)}
+            >
+              <SelectBadge $show={isSelected} aria-hidden="true">
+                <Check size={13} strokeWidth={3} />
+              </SelectBadge>
+              <CardIcon $tone={opt.tone}>
+                <KindIcon size={20} strokeWidth={1.6} />
+              </CardIcon>
+              <CardTitle>{opt.title}</CardTitle>
+              <CardDesc>{opt.desc}</CardDesc>
+              <FeatureList>
+                {opt.features.map((f) => (
+                  <FeatureItem key={f}>
+                    <Check size={12} strokeWidth={3} />
+                    {f}
+                  </FeatureItem>
+                ))}
+              </FeatureList>
+              {opt.kind === 'registro' && (
+                <ChipRow aria-hidden="true">
+                  {SAMPLE_CHIPS.map((chip, ci) => (
+                    <Chip key={chip} $delay={160 + ci * 45}>
+                      {chip}
+                    </Chip>
+                  ))}
+                  <Chip $delay={160 + SAMPLE_CHIPS.length * 45}>+ n</Chip>
+                </ChipRow>
+              )}
+              {opt.kind === 'inventario' && (
+                <MiniTable aria-hidden="true">
+                  <MiniRow $head $delay={140}>
+                    <span>producto</span>
+                    <MiniNum>unidades</MiniNum>
+                  </MiniRow>
+                  {SAMPLE_INVENTORY.map((row, ri) => (
+                    <MiniRow key={row.producto} $delay={200 + ri * 60}>
+                      <span>{row.producto}</span>
+                      <MiniNum>{row.unidades}</MiniNum>
+                    </MiniRow>
+                  ))}
+                </MiniTable>
+              )}
+              <CardFoot>
+                <Kbd>{i + 1}</Kbd>
+                <GoHint $selected={isSelected}>
+                  Elegir
+                  <ArrowRight size={13} />
+                </GoHint>
+              </CardFoot>
+            </TypeCard>
+          )
+        })}
+      </TypeGrid>
+      <TypeHint>
+        Usa <Kbd>1</Kbd> <Kbd>2</Kbd> o las flechas para elegir y <Kbd>Enter</Kbd> para
+        continuar
+      </TypeHint>
+    </BuilderWrap>
+  )
+}
+</file>
+
+<file path="src/hooks/useInventory.ts">
+import { useCallback, useRef } from 'react'
+import { useInventoryStore } from '@/stores/inventoryStore'
+import { useToast } from './useToast'
+
+const ERROR_DEDUP_WINDOW_MS = 1500
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
+export function useInventory() {
+  const tableName = useInventoryStore((s) => s.tableName)
+  const items = useInventoryStore((s) => s.items)
+  const submitting = useInventoryStore((s) => s.submitting)
+  const storeSetTableName = useInventoryStore((s) => s.setTableName)
+  const storeAddItem = useInventoryStore((s) => s.addItem)
+  const storeRemoveItem = useInventoryStore((s) => s.removeItem)
+  const storeUpdateItem = useInventoryStore((s) => s.updateItem)
+  const storeCreateInventory = useInventoryStore((s) => s.createInventory)
+  const storeReset = useInventoryStore((s) => s.reset)
+  const { showToast } = useToast()
+  const lastErrorRef = useRef<{ message: string; at: number } | null>(null)
+
+  const notifyError = useCallback(
+    (message: string) => {
+      const now = Date.now()
+      const last = lastErrorRef.current
+      if (last && last.message === message && now - last.at < ERROR_DEDUP_WINDOW_MS) {
+        return
+      }
+      lastErrorRef.current = { message, at: now }
+      showToast(message, 'error')
+    },
+    [showToast]
+  )
+
+  const addItem = useCallback(() => {
+    try {
+      storeAddItem()
+    } catch (err: unknown) {
+      notifyError(errorMessage(err))
+    }
+  }, [storeAddItem, notifyError])
+
+  const createInventory = useCallback(
+    async (dbName: string) => {
+      try {
+        const inserted = await storeCreateInventory(dbName)
+        showToast(
+          'Tabla de inventario creada con ' +
+            inserted +
+            ' producto' +
+            (inserted !== 1 ? 's' : '') +
+            '.',
+          'success'
+        )
+        return inserted
+      } catch (err: unknown) {
+        notifyError('No se pudo crear el inventario: ' + errorMessage(err))
+        throw err
+      }
+    },
+    [storeCreateInventory, notifyError, showToast]
+  )
+
+  return {
+    tableName,
+    items,
+    submitting,
+    setTableName: storeSetTableName,
+    addItem,
+    removeItem: storeRemoveItem,
+    updateItem: storeUpdateItem,
+    createInventory,
+    reset: storeReset
+  }
+}
+</file>
+
+<file path="src/stores/inventoryStore.ts">
+import { create } from 'zustand'
+import { api } from '@/services/api'
+import { IDENT_RE } from '@/utils/constants'
+import {
+  MAX_INVENTORY_ITEMS,
+  MAX_PRODUCT_NAME_LENGTH,
+  MIN_UNITS,
+  MAX_UNITS
+} from '@/types/inventory'
+import type { InventoryItemInput } from '@/types/inventory'
+
+export interface InventoryDraftItem {
+  key: number
+  producto: string
+  unidades: string
+}
+
+export interface InventoryItemIssue {
+  key: number
+  field: 'producto' | 'unidades'
+  message: string
+}
+
+export interface InventoryDraftIssues {
+  nameError: string | null
+  itemIssues: InventoryItemIssue[]
+  canSubmit: boolean
+}
+
+const UNITS_RE = /^\d+$/
+
+function createEmptyItem(key: number): InventoryDraftItem {
+  return { key, producto: '', unidades: '' }
+}
+
+export function tableNameError(name: string): string | null {
+  const trimmed = name.trim()
+  if (!trimmed) return 'El nombre de la tabla es obligatorio.'
+  if (IDENT_RE.test(trimmed)) return null
+  if (/^[0-9]/.test(trimmed)) return 'El nombre debe empezar con una letra o guion bajo.'
+  return 'Solo se permiten letras, numeros y guion bajo, sin espacios.'
+}
+
+function collectItemIssues(items: InventoryDraftItem[]): InventoryItemIssue[] {
+  const issues: InventoryItemIssue[] = []
+  const nameCounts = new Map<string, number>()
+
+  for (const item of items) {
+    const producto = item.producto.trim()
+
+    if (!producto) {
+      issues.push({
+        key: item.key,
+        field: 'producto',
+        message: 'Escribe el nombre del producto.'
+      })
+    } else {
+      if (producto.length > MAX_PRODUCT_NAME_LENGTH) {
+        issues.push({
+          key: item.key,
+          field: 'producto',
+          message: 'El nombre es demasiado largo.'
+        })
+      }
+      const lower = producto.toLowerCase()
+      nameCounts.set(lower, (nameCounts.get(lower) ?? 0) + 1)
+    }
+
+    const unidades = item.unidades.trim()
+
+    if (unidades === '') {
+      issues.push({
+        key: item.key,
+        field: 'unidades',
+        message: 'Indica las unidades.'
+      })
+    } else if (!UNITS_RE.test(unidades)) {
+      issues.push({
+        key: item.key,
+        field: 'unidades',
+        message: 'Debe ser un numero entero.'
+      })
+    } else {
+      const parsed = parseInt(unidades, 10)
+      if (parsed < MIN_UNITS || parsed > MAX_UNITS) {
+        issues.push({
+          key: item.key,
+          field: 'unidades',
+          message: 'Valor fuera de rango.'
+        })
+      }
+    }
+  }
+
+  for (const item of items) {
+    const lower = item.producto.trim().toLowerCase()
+    if (lower && (nameCounts.get(lower) ?? 0) > 1) {
+      issues.push({
+        key: item.key,
+        field: 'producto',
+        message: 'Producto duplicado.'
+      })
+    }
+  }
+
+  return issues
+}
+
+export function evaluateInventoryDraft(
+  tableName: string,
+  items: InventoryDraftItem[]
+): InventoryDraftIssues {
+  const nameError = tableNameError(tableName)
+  const itemIssues = collectItemIssues(items)
+  const hasContent = items.some(
+    (i) => i.producto.trim() !== '' || i.unidades.trim() !== ''
+  )
+
+  return {
+    nameError,
+    itemIssues,
+    canSubmit:
+      !nameError &&
+      itemIssues.length === 0 &&
+      hasContent &&
+      items.length > 0 &&
+      items.length <= MAX_INVENTORY_ITEMS
+  }
+}
+
+interface InventoryState {
+  tableName: string
+  items: InventoryDraftItem[]
+  submitting: boolean
+  nextKey: number
+  setTableName: (name: string) => void
+  addItem: () => void
+  removeItem: (key: number) => void
+  updateItem: (key: number, patch: { producto?: string; unidades?: string }) => void
+  createInventory: (dbName: string) => Promise<number>
+  reset: () => void
+}
+
+export const useInventoryStore = create<InventoryState>((set, get) => ({
+  tableName: '',
+  items: [createEmptyItem(1)],
+  submitting: false,
+  nextKey: 2,
+
+  setTableName: (name) => set({ tableName: name }),
+
+  addItem: () => {
+    const { items, nextKey } = get()
+    if (items.length >= MAX_INVENTORY_ITEMS) {
+      throw new Error('Limite de productos alcanzado (' + MAX_INVENTORY_ITEMS + ').')
+    }
+    set({ items: [...items, createEmptyItem(nextKey)], nextKey: nextKey + 1 })
+  },
+
+  removeItem: (key) => {
+    const { items, nextKey } = get()
+    if (items.length <= 1) {
+      set({ items: [createEmptyItem(nextKey)], nextKey: nextKey + 1 })
+      return
+    }
+    set({ items: items.filter((i) => i.key !== key) })
+  },
+
+  updateItem: (key, patch) =>
+    set((state) => ({
+      items: state.items.map((i) => (i.key === key ? { ...i, ...patch } : i))
+    })),
+
+  createInventory: async (dbName: string) => {
+    const { tableName, items, submitting } = get()
+
+    if (submitting) {
+      throw new Error('La creacion ya esta en curso.')
+    }
+
+    const evaluation = evaluateInventoryDraft(tableName, items)
+
+    if (evaluation.nameError) {
+      throw new Error(evaluation.nameError)
+    }
+
+    if (evaluation.itemIssues.length > 0) {
+      throw new Error('Revisa los productos marcados antes de crear la tabla.')
+    }
+
+    const payload: InventoryItemInput[] = items.map((i) => ({
+      producto: i.producto.trim(),
+      unidades: parseInt(i.unidades.trim(), 10)
+    }))
+
+    set({ submitting: true })
+
+    try {
+      const result = await api.inventory.create(dbName, tableName.trim(), payload)
+      const { nextKey } = get()
+      set({
+        tableName: '',
+        items: [createEmptyItem(nextKey)],
+        nextKey: nextKey + 1
+      })
+      return result.inserted
+    } finally {
+      set({ submitting: false })
+    }
+  },
+
+  reset: () =>
+    set((state) => ({
+      tableName: '',
+      items: [createEmptyItem(state.nextKey)],
+      submitting: false
+    }))
+}))
+</file>
+
+<file path="src/stores/uiStores.ts">
+
+</file>
+
+<file path="src/types/inventory.ts">
+export interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+export interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
+export interface InventoryColumnDef {
+  name: string
+  type: 'TEXT' | 'INTEGER'
+}
+
+export const INVENTORY_COLUMNS: InventoryColumnDef[] = [
+  { name: 'producto', type: 'TEXT' },
+  { name: 'unidades', type: 'INTEGER' }
+]
+
+export const MAX_INVENTORY_ITEMS = 10000
+export const MAX_PRODUCT_NAME_LENGTH = 500
+export const MIN_UNITS = 0
+export const MAX_UNITS = 1000000000
+</file>
 
 <file path="electron/ipc/handlers/db.handlers.ts">
 import { ipcMain } from 'electron'
@@ -1013,6 +2662,7 @@ import path from 'path'
 import { ensureDbDir } from './ipc/sqlite/connection'
 import { registerDbHandlers } from './ipc/handlers/db.handlers'
 import { registerTableHandlers } from './ipc/handlers/table.handlers'
+import { registerInventoryHandlers } from './ipc/handlers/inventory.handlers'
 import { registerRecordHandlers } from './ipc/handlers/record.handlers'
 import { registerThemeHandlers } from './ipc/handlers/theme.handlers'
 
@@ -1066,12 +2716,11 @@ app.disableHardwareAcceleration()
 
 app.whenReady().then(() => {
   ensureDbDir()
-
   registerDbHandlers()
   registerTableHandlers()
+  registerInventoryHandlers()
   registerRecordHandlers()
   registerThemeHandlers()
-
   createWindow()
 
   app.on('activate', () => {
@@ -1136,6 +2785,16 @@ export interface InsertResult {
   id: number
 }
 
+export interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+export interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
 export interface ElectronApi {
   db: {
     list: () => Promise<DbListEntry[]>
@@ -1154,6 +2813,13 @@ export interface ElectronApi {
     insert: (dbName: string, tableName: string, rowData: Record<string, unknown>) => Promise<InsertResult>
     update: (dbName: string, tableName: string, id: number, rowData: Record<string, unknown>) => Promise<OkResult>
     remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
+  }
+  inventory: {
+    create: (
+      dbName: string,
+      tableName: string,
+      items: InventoryItemInput[]
+    ) => Promise<InventoryCreateResult>
   }
 }
 
@@ -1181,6 +2847,10 @@ const api: ElectronApi = {
       ipcRenderer.invoke('record:update', dbName, tableName, id, rowData),
     remove: (dbName: string, tableName: string, id: number) =>
       ipcRenderer.invoke('record:delete', dbName, tableName, id)
+  },
+  inventory: {
+    create: (dbName: string, tableName: string, items: InventoryItemInput[]) =>
+      ipcRenderer.invoke('inventory:create', dbName, tableName, items)
   }
 }
 
@@ -1865,104 +3535,11 @@ export const useTableStore = create<TableState>((set, get) => ({
 }))
 </file>
 
-<file path="src/stores/toastStore.ts">
-import { create } from 'zustand'
-
-export type ToastType = 'info' | 'success' | 'error'
-
-export const TOASTDURATIONMS = 3000
-export const TOASTEXITMS = 220
-
-const MAX_TOASTS = 5
-
-interface ToastItem {
-  id: number
-  message: string
-  type: ToastType
-  leaving: boolean
-}
-
-interface ToastState {
-  toasts: ToastItem[]
-  nextId: number
-  addToast: (message: string, type?: ToastType) => void
-  removeToast: (id: number) => void
-}
-
-const timers = new Map>()
-
-function clearTimer(id: number): void {
-  const timer = timers.get(id)
-  if (timer !== undefined) {
-    clearTimeout(timer)
-    timers.delete(id)
-  }
-}
-
-export const useToastStore = create((set, get) => {
-  const beginExit = (id: number) => {
-    const active = get().toasts.some((t) => t.id === id && !t.leaving)
-    if (!active) return
-    set((state) => ({
-      toasts: state.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t))
-    }))
-    clearTimer(id)
-    timers.set(
-      id,
-      setTimeout(() => {
-        clearTimer(id)
-        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }))
-      }, TOASTEXITMS)
-    )
-  }
-
-  const scheduleLife = (id: number) => {
-    clearTimer(id)
-    timers.set(
-      id,
-      setTimeout(() => beginExit(id), TOASTDURATIONMS)
-    )
-  }
-
-  return {
-    toasts: [],
-    nextId: 1,
-    addToast: (message, type = 'info') => {
-      const state = get()
-      const existing = state.toasts.find(
-        (t) => t.message === message && t.type === type
-      )
-      if (existing) {
-        if (existing.leaving) {
-          set((prev) => ({
-            toasts: prev.toasts.map((t) =>
-              t.id === existing.id ? { ...t, leaving: false } : t
-            )
-          }))
-        }
-        scheduleLife(existing.id)
-        return
-      }
-      const id = state.nextId
-      const toast: ToastItem = { id, message, type, leaving: false }
-      let toasts = state.toasts
-      if (toasts.length >= MAX_TOASTS) {
-        clearTimer(toasts[0].id)
-        toasts = toasts.slice(1)
-      }
-      set({ toasts: [...toasts, toast], nextId: id + 1 })
-      scheduleLife(id)
-    },
-    removeToast: (id) => beginExit(id)
-  }
-})
-</file>
-
 <file path="src/stores/uiStore.ts">
 import { create } from 'zustand'
 
 export type AppView = 'home' | 'database'
-export type DbPane = 'table' | 'empty' | 'builder' | 'overview'
+export type DbPane = 'table' | 'empty' | 'builder' | 'overview' | 'type-select'
 
 interface ModalAction {
   label: string
@@ -1983,7 +3560,6 @@ interface UiState {
   sidebarWidth: number
   tableMenuOpen: boolean
   modal: ModalState
-
   setView: (view: AppView) => void
   setPane: (pane: DbPane) => void
   setSidebarWidth: (width: number) => void
@@ -2010,19 +3586,17 @@ export const useUiStore = create<UiState>((set) => ({
   sidebarWidth: getSavedWidth(),
   tableMenuOpen: false,
   modal: { open: false, title: '', body: '', actions: [] },
-
   setView: (view) => set({ currentView: view }),
   setPane: (pane) => set({ currentPane: pane }),
-
   setSidebarWidth: (width) => {
     const clamped = Math.max(180, Math.min(420, width))
-    try { localStorage.setItem('gestorDbSidebarWidth', String(clamped)) } catch {}
+    try {
+      localStorage.setItem('gestorDbSidebarWidth', String(clamped))
+    } catch {}
     set({ sidebarWidth: clamped })
   },
-
   toggleTableMenu: () => set((s) => ({ tableMenuOpen: !s.tableMenuOpen })),
   closeTableMenu: () => set({ tableMenuOpen: false }),
-
   openModal: (title, body, actions) =>
     set({ modal: { open: true, title, body, actions } }),
   closeModal: () =>
@@ -2059,6 +3633,16 @@ export interface DbResetResult {
   removed: number
 }
 
+export interface InventoryItemInput {
+  producto: string
+  unidades: number
+}
+
+export interface InventoryCreateResult {
+  ok: boolean
+  inserted: number
+}
+
 export interface ElectronApi {
   db: {
     list: () => Promise<DbInfo[]>
@@ -2077,6 +3661,13 @@ export interface ElectronApi {
     insert: (dbName: string, tableName: string, rowData: RowData) => Promise<InsertResult>
     update: (dbName: string, tableName: string, id: number, rowData: RowData) => Promise<OkResult>
     remove: (dbName: string, tableName: string, id: number) => Promise<OkResult>
+  }
+  inventory: {
+    create: (
+      dbName: string,
+      tableName: string,
+      items: InventoryItemInput[]
+    ) => Promise<InventoryCreateResult>
   }
 }
 
@@ -2840,272 +4431,6 @@ export function StepColumns({
 }
 </file>
 
-<file path="src/components/builder/StepCount.tsx">
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
-import styled, { keyframes } from 'styled-components'
-import { Minus, Plus } from 'lucide-react'
-import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
-
-const MIN_COLUMNS = 1
-const MAX_COLUMNS = 200
-
-function clampCount(n: number): number {
-  return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
-}
-
-const Center = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0 4px;
-`
-
-const displayPop = keyframes`
-  from {
-    opacity: 0.35;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-`
-
-const CountDisplay = styled.div`
-  font-size: 44px;
-  font-weight: 300;
-  line-height: 1;
-  color: ${({ theme }) => theme.accent};
-  font-variant-numeric: tabular-nums;
-  animation: ${displayPop} 0.18s ease;
-`
-
-const CountLabel = styled.span`
-  font-size: 12px;
-  color: ${({ theme }) => theme.textDim};
-`
-
-const Stepper = styled.div`
-  display: flex;
-  align-items: stretch;
-  margin-top: 4px;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 8px;
-  overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-
-  &:focus-within {
-    border-color: ${({ theme }) => theme.accent};
-    box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim};
-  }
-`
-
-const StepButton = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  background: ${({ theme }) => theme.bgElev2};
-  border: none;
-  color: ${({ theme }) => theme.textDim};
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-
-  svg {
-    width: 17px;
-    height: 17px;
-  }
-
-  &:hover:not(:disabled) {
-    background: ${({ theme }) => theme.bgHover};
-    color: ${({ theme }) => theme.accent};
-  }
-
-  &:active:not(:disabled) {
-    background: ${({ theme }) => theme.accentDim};
-    color: ${({ theme }) => theme.accent};
-  }
-
-  &:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.accent};
-    outline-offset: -2px;
-  }
-`
-
-const StepDivider = styled.span`
-  width: 1px;
-  background: ${({ theme }) => theme.borderSoft};
-`
-
-const CountInput = styled.input`
-  width: 96px;
-  padding: 10px 4px;
-  background: transparent;
-  border: none;
-  color: ${({ theme }) => theme.accent};
-  font-family: ${({ theme }) => theme.mono};
-  font-size: 20px;
-  font-weight: 600;
-  text-align: center;
-  user-select: text;
-
-  &:focus {
-    outline: none;
-  }
-`
-
-const Hint = styled.p`
-  margin: 0;
-  font-size: 11.5px;
-  color: ${({ theme }) => theme.textDim};
-  text-align: center;
-`
-
-export function StepCount({
-  value,
-  onChange
-}: {
-  value: number
-  onChange: (v: number) => void
-}) {
-  const [draft, setDraft] = useState<string>(() =>
-    value >= MIN_COLUMNS ? String(value) : ''
-  )
-  const inputRef = useRef<HTMLInputElement>(null)
-  const stepRef = useRef<(delta: number) => void>(() => undefined)
-
-  const commit = (next: number) => {
-    const clamped = clampCount(next)
-    setDraft(String(clamped))
-    onChange(clamped)
-  }
-
-  const step = (delta: number) => {
-    commit(value + delta)
-  }
-
-  stepRef.current = step
-
-  useEffect(() => {
-    if (value < MIN_COLUMNS) {
-      setDraft(String(MIN_COLUMNS))
-      onChange(MIN_COLUMNS)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (value < MIN_COLUMNS) return
-    setDraft((prev) => {
-      if (prev === '') return prev
-      const parsed = parseInt(prev, 10)
-      if (!isNaN(parsed) && clampCount(parsed) === value) return prev
-      return String(value)
-    })
-  }, [value])
-
-  useEffect(() => {
-    const el = inputRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      if (document.activeElement !== el) return
-      e.preventDefault()
-      stepRef.current(e.deltaY < 0 ? 1 : -1)
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
-
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
-    if (raw === '') {
-      setDraft('')
-      return
-    }
-    const clamped = clampCount(parseInt(raw, 10))
-    setDraft(String(clamped))
-    onChange(clamped)
-  }
-
-  const handleBlur = () => {
-    const parsed = parseInt(draft, 10)
-    if (draft === '' || isNaN(parsed)) {
-      setDraft(String(value))
-      return
-    }
-    setDraft(String(clampCount(parsed)))
-  }
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      step(1)
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      step(-1)
-    } else if (e.key === 'Enter') {
-      inputRef.current?.blur()
-    }
-  }
-
-  return (
-    <BuilderCard>
-      <BuilderTitle>Paso 2: Numero de columnas</BuilderTitle>
-      <BuilderDesc>
-        Define cuantas columnas tendra tu tabla. Usa los botones, las flechas del teclado o la
-        rueda del mouse para ajustar el valor.
-      </BuilderDesc>
-      <Center>
-        <CountDisplay key={value}>{value}</CountDisplay>
-        <CountLabel>{value === 1 ? 'columna' : 'columnas'}</CountLabel>
-        <Stepper>
-          <StepButton
-            type="button"
-            onClick={() => step(-1)}
-            disabled={value <= MIN_COLUMNS}
-            aria-label="Disminuir columnas"
-          >
-            <Minus />
-          </StepButton>
-          <StepDivider />
-          <CountInput
-            ref={inputRef}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            spellCheck={false}
-            value={draft}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onBlur={handleBlur}
-            aria-label="Numero de columnas"
-            autoFocus
-          />
-          <StepDivider />
-          <StepButton
-            type="button"
-            onClick={() => step(1)}
-            disabled={value >= MAX_COLUMNS}
-            aria-label="Aumentar columnas"
-          >
-            <Plus />
-          </StepButton>
-        </Stepper>
-        <Hint>
-          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}
-        </Hint>
-      </Center>
-    </BuilderCard>
-  )
-}
-</file>
-
 <file path="src/components/builder/StepName.tsx">
 import styled from 'styled-components'
 import { Check } from 'lucide-react'
@@ -3253,7 +4578,6 @@ const IssueMsg = styled.span`
   gap: 6px;
   font-size: 12px;
   color: ${({ theme }) => theme.textDim};
-
   svg {
     width: 14px;
     height: 14px;
@@ -3264,7 +4588,6 @@ const IssueMsg = styled.span`
 
 const Spinner = styled(Loader2)`
   animation: builderSpin 0.8s linear infinite;
-
   @keyframes builderSpin {
     from {
       transform: rotate(0deg);
@@ -3302,7 +4625,7 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
     setOpenDropdown
   } = useBuilderStore()
   const [submitting, setSubmitting] = useState(false)
-  const { createTable } = useTable()
+  const { createTable, setCurrentTable } = useTable()
 
   useEffect(() => {
     useBuilderStore.getState().reset()
@@ -3321,6 +4644,7 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
   const namedColumns = trimmedColNames.filter((n) => n.length > 0)
   const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
   const hasDuplicates = namedColumns.length !== uniqueNames.size
+
   const validColumns =
     columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
 
@@ -3355,11 +4679,22 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
     }))
     try {
       await createTable(dbName, trimmedName, cols)
+      setCurrentTable(trimmedName)
       onDone()
     } catch {
       setSubmitting(false)
     }
-  }, [validName, validColumns, submitting, columns, dbName, trimmedName, createTable, onDone])
+  }, [
+    validName,
+    validColumns,
+    submitting,
+    columns,
+    dbName,
+    trimmedName,
+    createTable,
+    setCurrentTable,
+    onDone
+  ])
 
   return (
     <BuilderWrap>
@@ -3400,7 +4735,11 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
               <ArrowRight size={14} />
             </Button>
           ) : (
-            <Button $variant="primary" onClick={handleFinish} disabled={!validColumns || submitting}>
+            <Button
+              $variant="primary"
+              onClick={handleFinish}
+              disabled={!validColumns || submitting}
+            >
               {submitting ? <Spinner size={15} /> : <Check size={15} />}
               {submitting ? 'Creando...' : 'Crear tabla'}
             </Button>
@@ -4007,182 +5346,13 @@ export function ResetButton() {
 }
 </file>
 
-<file path="src/components/common/Toast.tsx">
-import styled, { keyframes } from 'styled-components'
-import { X, CheckCircle, AlertTriangle, Info } from 'lucide-react'
-import { useToastStore, TOAST_DURATION_MS, TOAST_EXIT_MS } from '@/stores/toastStore'
-import type { ToastType } from '@/stores/toastStore'
-
-const slideIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-`
-
-const slideOut = keyframes`
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-`
-
-const progressDrain = keyframes`
-  from {
-    width: 100%;
-  }
-  to {
-    width: 0%;
-  }
-`
-
-const Container = styled.div`
-  position: fixed;
-  top: 56px;
-  right: 18px;
-  z-index: 200;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-`
-
-const ToastEl = styled.div<{ $type: ToastType; $leaving: boolean }>`
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px 15px;
-  background: ${({ theme }) => theme.bg};
-  border: 1px solid ${({ theme }) => theme.border};
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
-  pointer-events: auto;
-  max-width: 380px;
-  min-width: 280px;
-  overflow: hidden;
-  animation: ${({ $leaving }) => ($leaving ? slideOut : slideIn)}
-    ${({ $leaving }) => ($leaving ? TOAST_EXIT_MS : 250)}ms ease forwards;
-
-  > svg {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    margin-top: 1px;
-    color: ${({ $type, theme }) =>
-      $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
-  }
-`
-
-const ToastMsg = styled.span`
-  flex: 1;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: ${({ theme }) => theme.text};
-`
-
-const ToastClose = styled.button`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: ${({ theme }) => theme.textDim};
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.12s ease;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:hover {
-    background: ${({ theme }) => theme.bgHover};
-    color: ${({ theme }) => theme.text};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.accent};
-    outline-offset: -2px;
-  }
-`
-
-const ProgressTrack = styled.div<{ $leaving: boolean }>`
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 3px;
-  background: ${({ theme }) => theme.bgHover};
-  opacity: ${({ $leaving }) => ($leaving ? 0 : 1)};
-  transition: opacity 0.15s ease;
-`
-
-const ProgressBar = styled.div<{ $type: ToastType }>`
-  height: 100%;
-  width: 100%;
-  background: ${({ $type, theme }) =>
-    $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
-  opacity: 0.65;
-  animation: ${progressDrain} ${TOAST_DURATION_MS}ms linear forwards;
-`
-
-const iconMap = {
-  success: CheckCircle,
-  error: AlertTriangle,
-  info: Info
-}
-
-export function ToastContainer() {
-  const toasts = useToastStore((s) => s.toasts)
-  const removeToast = useToastStore((s) => s.removeToast)
-
-  return (
-    <Container aria-live="polite">
-      {toasts.map((t) => {
-        const Icon = iconMap[t.type]
-        return (
-          <ToastEl
-            key={t.id + '-' + (t.leaving ? 'out' : 'in')}
-            $type={t.type}
-            $leaving={t.leaving}
-            role="status"
-          >
-            <Icon />
-            <ToastMsg>{t.message}</ToastMsg>
-            <ToastClose onClick={() => removeToast(t.id)} aria-label="Cerrar">
-              <X />
-            </ToastClose>
-            <ProgressTrack $leaving={t.leaving} aria-hidden="true">
-              <ProgressBar $type={t.type} />
-            </ProgressTrack>
-          </ToastEl>
-        )
-      })}
-    </Container>
-  )
-}
-</file>
-
 <file path="src/components/database/DatabaseOverview.tsx">
 import { useEffect } from 'react'
 import styled from 'styled-components'
 import { Table2, Eye, Plus } from 'lucide-react'
-import { useTableStore } from '@/stores/tableStore'
 import { useTable } from '@/hooks/useTable'
 import { useModal } from '@/hooks/useModal'
+import { useUiStore } from '@/stores/uiStore'
 import { Button } from '@/styles/components/Button'
 
 const PaneEl = styled.div`
@@ -4289,14 +5459,25 @@ const EmptyText = styled.p`
   max-width: 340px;
 `
 
-export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNewTable: () => void }) {
+export function DatabaseOverview({
+  dbName,
+  onNewTable
+}: {
+  dbName: string
+  onNewTable: () => void
+}) {
   const { tables, loading, fetchTables, setCurrentTable, dropTable } = useTable()
   const { confirm, closeModal } = useModal()
-  const currentTable = useTableStore((s) => s.currentTable)
+  const setPane = useUiStore((s) => s.setPane)
 
   useEffect(() => {
     if (dbName) fetchTables(dbName)
   }, [dbName, fetchTables])
+
+  const handleOpenTable = (tableName: string) => {
+    setCurrentTable(tableName)
+    setPane('table')
+  }
 
   const handleDropTable = (tableName: string) => {
     confirm(
@@ -4325,7 +5506,8 @@ export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNew
           <div>
             <EmptyTitle>Sin tablas</EmptyTitle>
             <EmptyText>
-              Esta base de datos no tiene tablas todavia. Crea tu primera tabla para empezar a organizar datos.
+              Esta base de datos no tiene tablas todavia. Crea tu primera tabla para empezar a
+              organizar datos.
             </EmptyText>
           </div>
           <Button $variant="primary" onClick={onNewTable}>
@@ -4338,22 +5520,37 @@ export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNew
       {tables.length > 0 && (
         <TableList>
           {tables.map((t) => (
-            <TableRow key={t.name} onClick={() => setCurrentTable(t.name)}>
+            <TableRow key={t.name} onClick={() => handleOpenTable(t.name)}>
               <TableIcon>
                 <Table2 size={20} strokeWidth={1.5} />
               </TableIcon>
               <TableInfo>
                 <TableName>{t.name}</TableName>
                 <TableMeta>
-                  {t.columns.length} {t.columns.length === 1 ? 'columna' : 'columnas'} · {t.rowCount} {t.rowCount === 1 ? 'registro' : 'registros'}
+                  {t.columns.length} {t.columns.length === 1 ? 'columna' : 'columnas'} ·{' '}
+                  {t.rowCount} {t.rowCount === 1 ? 'registro' : 'registros'}
                 </TableMeta>
               </TableInfo>
               <TableActions>
-                <Button $variant="primary" $size="sm" onClick={(e) => { e.stopPropagation(); setCurrentTable(t.name) }}>
+                <Button
+                  $variant="primary"
+                  $size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleOpenTable(t.name)
+                  }}
+                >
                   <Eye size={13} />
                   Abrir
                 </Button>
-                <Button $variant="danger" $size="sm" onClick={(e) => { e.stopPropagation(); handleDropTable(t.name) }}>
+                <Button
+                  $variant="danger"
+                  $size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleDropTable(t.name)
+                  }}
+                >
                   Eliminar
                 </Button>
               </TableActions>
@@ -4367,15 +5564,21 @@ export function DatabaseOverview({ dbName, onNewTable }: { dbName: string; onNew
 </file>
 
 <file path="src/components/database/DatabaseView.tsx">
+import { useCallback, useEffect, useState } from 'react'
 import styled from 'styled-components'
 import { useUiStore } from '@/stores/uiStore'
 import { useDbStore } from '@/stores/dbStore'
+import { useTableStore } from '@/stores/tableStore'
+import { useTable } from '@/hooks/useTable'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { DatabaseOverview } from '@/components/database/DatabaseOverview'
 import { TableViewer } from '@/components/table/TableViewer'
 import { EmptyState } from '@/components/table/EmptyState'
 import { TableBuilder } from '@/components/builder/TableBuilder'
+import { StepTypeSelect } from '@/components/builder/StepTypeSelect'
+import { InventoryBuilder } from '@/components/builder/InventoryBuilder'
 import { useResize } from '@/hooks/useResize'
+import type { TableKind } from '@/components/builder/StepTypeSelect'
 
 const Layout = styled.div`
   display: flex;
@@ -4393,7 +5596,6 @@ const ResizeHandle = styled.div`
   z-index: 5;
   margin-left: -2px;
   transition: background 0.12s ease;
-
   &::after {
     content: '';
     position: absolute;
@@ -4405,7 +5607,6 @@ const ResizeHandle = styled.div`
     border-radius: 1px;
     transition: background 0.12s ease;
   }
-
   &:hover::after,
   &:active::after {
     background: ${({ theme }) => theme.accent};
@@ -4425,23 +5626,71 @@ export function DatabaseView() {
   const currentDb = useDbStore((s) => s.currentDb)
   const currentPane = useUiStore((s) => s.currentPane)
   const setPane = useUiStore((s) => s.setPane)
-
+  const { fetchTables } = useTable()
   const { onMouseDown } = useResize()
+  const [createKind, setCreateKind] = useState<TableKind | null>(null)
+
+  useEffect(() => {
+    if (!currentDb) return
+    setCreateKind(null)
+    fetchTables(currentDb).then(() => {
+      const tables = useTableStore.getState().tables
+      setPane(tables.length > 0 ? 'overview' : 'empty')
+    })
+  }, [currentDb, fetchTables])
+
+  const openTypeSelect = useCallback(() => {
+    setCreateKind(null)
+    setPane('type-select')
+  }, [setPane])
+
+  const handleTypeSelect = useCallback(
+    (kind: TableKind) => {
+      if (kind === 'registro') {
+        setCreateKind(null)
+        setPane('builder')
+      } else {
+        setCreateKind('inventario')
+      }
+    },
+    [setPane]
+  )
+
+  const handleInventoryBack = useCallback(() => {
+    setCreateKind(null)
+  }, [])
+
+  const handleInventoryDone = useCallback(() => {
+    setCreateKind(null)
+    setPane('overview')
+  }, [setPane])
 
   if (!currentDb) return null
 
+  const showInventory = currentPane === 'type-select' && createKind === 'inventario'
+
   return (
     <Layout>
-      <Sidebar dbName={currentDb} onNewTable={() => setPane('builder')} />
+      <Sidebar dbName={currentDb} onNewTable={openTypeSelect} />
       <ResizeHandle onMouseDown={onMouseDown} />
       <MainArea>
         {currentPane === 'overview' && (
-          <DatabaseOverview dbName={currentDb} onNewTable={() => setPane('builder')} />
+          <DatabaseOverview dbName={currentDb} onNewTable={openTypeSelect} />
         )}
-        {currentPane === 'empty' && <EmptyState onNewTable={() => setPane('builder')} />}
+        {currentPane === 'empty' && <EmptyState onNewTable={openTypeSelect} />}
         {currentPane === 'table' && <TableViewer dbName={currentDb} />}
         {currentPane === 'builder' && (
           <TableBuilder dbName={currentDb} onDone={() => setPane('table')} />
+        )}
+        {currentPane === 'type-select' && !showInventory && (
+          <StepTypeSelect onSelect={handleTypeSelect} />
+        )}
+        {showInventory && (
+          <InventoryBuilder
+            dbName={currentDb}
+            onBack={handleInventoryBack}
+            onDone={handleInventoryDone}
+          />
         )}
       </MainArea>
     </Layout>
@@ -4460,6 +5709,7 @@ import { useDb } from '@/hooks/useDb'
 import { useModal } from '@/hooks/useModal'
 import { useUiStore } from '@/stores/uiStore'
 import { useDbStore } from '@/stores/dbStore'
+import { useTableStore } from '@/stores/tableStore'
 import { api } from '@/services/api'
 import { fmtBytes, fmtDate } from '@/utils/format'
 
@@ -4908,6 +6158,7 @@ export function HomeView() {
   const resetConfirmed = resetWord.trim().toUpperCase() === RESET_WORD
 
   const handleOpen = (name: string) => {
+    useTableStore.getState().reset()
     setCurrentDb(name)
     setView('database')
   }
@@ -6397,6 +7648,99 @@ function EditableCell({
 }
 </file>
 
+<file path="src/stores/toastStore.ts">
+import { create } from 'zustand'
+
+export type ToastType = 'info' | 'success' | 'error'
+
+export const TOAST_DURATION_MS = 3000
+export const TOAST_EXIT_MS = 220
+
+const MAX_TOASTS = 5
+
+interface ToastItem {
+  id: number
+  message: string
+  type: ToastType
+  leaving: boolean
+}
+
+interface ToastState {
+  toasts: ToastItem[]
+  nextId: number
+  addToast: (message: string, type?: ToastType) => void
+  removeToast: (id: number) => void
+}
+
+const timers = new Map<number, ReturnType<typeof setTimeout>>()
+
+function clearTimer(id: number): void {
+  const timer = timers.get(id)
+  if (timer !== undefined) {
+    clearTimeout(timer)
+    timers.delete(id)
+  }
+}
+
+export const useToastStore = create<ToastState>((set, get) => {
+  const beginExit = (id: number) => {
+    const active = get().toasts.some((t) => t.id === id && !t.leaving)
+    if (!active) return
+    set((state) => ({
+      toasts: state.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t))
+    }))
+    clearTimer(id)
+    timers.set(
+      id,
+      setTimeout(() => {
+        clearTimer(id)
+        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }))
+      }, TOAST_EXIT_MS)
+    )
+  }
+
+  const scheduleLife = (id: number) => {
+    clearTimer(id)
+    timers.set(
+      id,
+      setTimeout(() => beginExit(id), TOAST_DURATION_MS)
+    )
+  }
+
+  return {
+    toasts: [],
+    nextId: 1,
+    addToast: (message, type = 'info') => {
+      const state = get()
+      const existing = state.toasts.find(
+        (t) => t.message === message && t.type === type
+      )
+      if (existing) {
+        if (existing.leaving) {
+          set((prev) => ({
+            toasts: prev.toasts.map((t) =>
+              t.id === existing.id ? { ...t, leaving: false } : t
+            )
+          }))
+        }
+        scheduleLife(existing.id)
+        return
+      }
+      const id = state.nextId
+      const toast: ToastItem = { id, message, type, leaving: false }
+      let toasts = state.toasts
+      if (toasts.length >= MAX_TOASTS) {
+        clearTimer(toasts[0].id)
+        toasts = toasts.slice(1)
+      }
+      set({ toasts: [...toasts, toast], nextId: id + 1 })
+      scheduleLife(id)
+    },
+    removeToast: (id) => beginExit(id)
+  }
+})
+</file>
+
 <file path="src/styles/components/Button.ts">
 import styled, { css } from 'styled-components'
 
@@ -6970,6 +8314,441 @@ export default function App() {
       <Modal />
       <ToastContainer />
     </ThemeProvider>
+  )
+}
+</file>
+
+<file path="src/components/builder/StepCount.tsx">
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import styled, { keyframes } from 'styled-components'
+import { Minus, Plus } from 'lucide-react'
+import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
+
+const MIN_COLUMNS = 1
+const MAX_COLUMNS = 200
+
+function clampCount(n: number): number {
+  return Math.min(MAX_COLUMNS, Math.max(MIN_COLUMNS, n))
+}
+
+const Center = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0 4px;
+`
+
+const displayPop = keyframes`
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`
+
+const CountDisplay = styled.div`
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1;
+  color: ${({ theme }) => theme.accent};
+  font-variant-numeric: tabular-nums;
+  animation: ${displayPop} 0.18s ease;
+`
+
+const CountLabel = styled.span`
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+`
+
+const Stepper = styled.div`
+  display: flex;
+  align-items: stretch;
+  margin-top: 4px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: ${({ theme }) => theme.accent};
+    box-shadow: 0 0 0 3px ${({ theme }) => theme.accentDim};
+  }
+`
+
+const StepButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  background: ${({ theme }) => theme.bgElev2};
+  border: none;
+  color: ${({ theme }) => theme.textDim};
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover:not(:disabled) {
+    background: ${({ theme }) => theme.bgHover};
+    color: ${({ theme }) => theme.accent};
+  }
+
+  &:active:not(:disabled) {
+    background: ${({ theme }) => theme.accentDim};
+    color: ${({ theme }) => theme.accent};
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+`
+
+const StepDivider = styled.span`
+  width: 1px;
+  background: ${({ theme }) => theme.borderSoft};
+`
+
+const CountInput = styled.input`
+  width: 96px;
+  padding: 10px 4px;
+  background: transparent;
+  border: none;
+  color: ${({ theme }) => theme.accent};
+  font-family: ${({ theme }) => theme.mono};
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+  user-select: text;
+
+  &:focus {
+    outline: none;
+  }
+`
+
+const Hint = styled.p`
+  margin: 0;
+  font-size: 11.5px;
+  color: ${({ theme }) => theme.textDim};
+  text-align: center;
+`
+
+export function StepCount({
+  value,
+  onChange
+}: {
+  value: number
+  onChange: (v: number) => void
+}) {
+  const [draft, setDraft] = useState<string>(() =>
+    value >= MIN_COLUMNS ? String(value) : ''
+  )
+  const inputRef = useRef<HTMLInputElement>(null)
+  const stepRef = useRef<(delta: number) => void>(() => undefined)
+
+  const commit = (next: number) => {
+    const clamped = clampCount(next)
+    setDraft(String(clamped))
+    onChange(clamped)
+  }
+
+  const step = (delta: number) => {
+    commit(value + delta)
+  }
+
+  stepRef.current = step
+
+  useEffect(() => {
+    if (value < MIN_COLUMNS) {
+      setDraft(String(MIN_COLUMNS))
+      onChange(MIN_COLUMNS)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (value < MIN_COLUMNS) return
+    setDraft((prev) => {
+      if (prev === '') return prev
+      const parsed = parseInt(prev, 10)
+      if (!isNaN(parsed) && clampCount(parsed) === value) return prev
+      return String(value)
+    })
+  }, [value])
+
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (document.activeElement !== el) return
+      e.preventDefault()
+      stepRef.current(e.deltaY < 0 ? 1 : -1)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+    if (raw === '') {
+      setDraft('')
+      return
+    }
+    const clamped = clampCount(parseInt(raw, 10))
+    setDraft(String(clamped))
+    onChange(clamped)
+  }
+
+  const handleBlur = () => {
+    const parsed = parseInt(draft, 10)
+    if (draft === '' || isNaN(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    setDraft(String(clampCount(parsed)))
+  }
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      step(1)
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      step(-1)
+    } else if (e.key === 'Enter') {
+      inputRef.current?.blur()
+    }
+  }
+
+  return (
+    <BuilderCard>
+      <BuilderTitle>Paso 2: Numero de columnas</BuilderTitle>
+      <BuilderDesc>
+        Define cuantas columnas tendra tu tabla. Usa los botones, las flechas del teclado o la
+        rueda del mouse para ajustar el valor.
+      </BuilderDesc>
+      <Center>
+        <CountDisplay key={value}>{value}</CountDisplay>
+        <CountLabel>{value === 1 ? 'columna' : 'columnas'}</CountLabel>
+        <Stepper>
+          <StepButton
+            type="button"
+            onClick={() => step(-1)}
+            disabled={value <= MIN_COLUMNS}
+            aria-label="Disminuir columnas"
+          >
+            <Minus />
+          </StepButton>
+          <StepDivider />
+          <CountInput
+            ref={inputRef}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            spellCheck={false}
+            value={draft}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            onBlur={handleBlur}
+            aria-label="Numero de columnas"
+            autoFocus
+          />
+          <StepDivider />
+          <StepButton
+            type="button"
+            onClick={() => step(1)}
+            disabled={value >= MAX_COLUMNS}
+            aria-label="Aumentar columnas"
+          >
+            <Plus />
+          </StepButton>
+        </Stepper>
+        <Hint>
+          Usa <Kbd>↑</Kbd> <Kbd>↓</Kbd> o escribe un numero entre {MIN_COLUMNS} y {MAX_COLUMNS}
+        </Hint>
+      </Center>
+    </BuilderCard>
+  )
+}
+</file>
+
+<file path="src/components/common/Toast.tsx">
+import styled, { keyframes } from 'styled-components'
+import { X, CheckCircle, AlertTriangle, Info } from 'lucide-react'
+import { useToastStore, TOAST_DURATION_MS, TOAST_EXIT_MS } from '@/stores/toastStore'
+import type { ToastType } from '@/stores/toastStore'
+
+const slideIn = keyframes`
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+`
+
+const slideOut = keyframes`
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+`
+
+const progressDrain = keyframes`
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+`
+
+const Container = styled.div`
+  position: fixed;
+  top: 56px;
+  right: 18px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+`
+
+const ToastEl = styled.div<{ $type: ToastType; $leaving: boolean }>`
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 15px;
+  background: ${({ theme }) => theme.bg};
+  border: 1px solid ${({ theme }) => theme.border};
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 1px 4px rgba(0, 0, 0, 0.06);
+  pointer-events: auto;
+  max-width: 380px;
+  min-width: 280px;
+  overflow: hidden;
+  animation: ${({ $leaving }) => ($leaving ? slideOut : slideIn)}
+    ${({ $leaving }) => ($leaving ? TOAST_EXIT_MS : 250)}ms ease forwards;
+
+  > svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: ${({ $type, theme }) =>
+      $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
+  }
+`
+
+const ToastMsg = styled.span`
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: ${({ theme }) => theme.text};
+`
+
+const ToastClose = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: ${({ theme }) => theme.textDim};
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.12s ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: ${({ theme }) => theme.bgHover};
+    color: ${({ theme }) => theme.text};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.accent};
+    outline-offset: -2px;
+  }
+`
+
+const ProgressTrack = styled.div<{ $leaving: boolean }>`
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: ${({ theme }) => theme.bgHover};
+  opacity: ${({ $leaving }) => ($leaving ? 0 : 1)};
+  transition: opacity 0.15s ease;
+`
+
+const ProgressBar = styled.div<{ $type: ToastType }>`
+  height: 100%;
+  width: 100%;
+  background: ${({ $type, theme }) =>
+    $type === 'success' ? theme.ok : $type === 'error' ? theme.danger : theme.accent};
+  opacity: 0.65;
+  animation: ${progressDrain} ${TOAST_DURATION_MS}ms linear forwards;
+`
+
+const iconMap = {
+  success: CheckCircle,
+  error: AlertTriangle,
+  info: Info
+}
+
+export function ToastContainer() {
+  const toasts = useToastStore((s) => s.toasts)
+  const removeToast = useToastStore((s) => s.removeToast)
+
+  return (
+    <Container aria-live="polite">
+      {toasts.map((t) => {
+        const Icon = iconMap[t.type]
+        return (
+          <ToastEl
+            key={t.id + '-' + (t.leaving ? 'out' : 'in')}
+            $type={t.type}
+            $leaving={t.leaving}
+            role="status"
+          >
+            <Icon />
+            <ToastMsg>{t.message}</ToastMsg>
+            <ToastClose onClick={() => removeToast(t.id)} aria-label="Cerrar">
+              <X />
+            </ToastClose>
+            <ProgressTrack $leaving={t.leaving} aria-hidden="true">
+              <ProgressBar $type={t.type} />
+            </ProgressTrack>
+          </ToastEl>
+        )
+      })}
+    </Container>
   )
 }
 </file>
