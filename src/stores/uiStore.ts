@@ -37,7 +37,7 @@ interface UiState {
 
 const getSavedWidth = (): number => {
   try {
-    const saved = localStorage.getItem('gestorDbSidebarWidth')
+    const saved = localStorage.getItem('orderSqlSidebarWidth')
     if (saved) {
       const n = parseInt(saved, 10)
       if (!isNaN(n)) return Math.max(180, Math.min(420, n))
@@ -60,7 +60,7 @@ export const useUiStore = create<UiState>((set) => ({
   setSidebarWidth: (width) => {
     const clamped = Math.max(180, Math.min(420, width))
     try {
-      localStorage.setItem('gestorDbSidebarWidth', String(clamped))
+      localStorage.setItem('orderSqlSidebarWidth', String(clamped))
     } catch {}
     set({ sidebarWidth: clamped })
   },

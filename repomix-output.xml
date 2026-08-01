@@ -138,157 +138,6 @@ tsconfig.web.json
 <files>
 This section contains the contents of the repository's files.
 
-<file path="src/stores/inventoryStore.tsx">
-import { create } from 'zustand'
-import { api } from '@/services/api'
-import { tableNameIssue } from '@/utils/validation'
-import {
-  MAX_INVENTORY_ITEMS,
-  MAX_PRODUCT_NAME_LENGTH,
-  MIN_UNITS
-} from '@/types/inventory'
-import type { InventoryItemInput } from '@/types/inventory'
-
-export interface InventoryDraftItem {
-  key: number
-  producto: string
-}
-
-export interface InventoryItemIssue {
-  key: number
-  message: string
-}
-
-export interface InventoryDraftIssues {
-  nameError: string | null
-  itemIssues: InventoryItemIssue[]
-  canSubmit: boolean
-}
-
-function createEmptyItem(key: number): InventoryDraftItem {
-  return { key, producto: '' }
-}
-
-function collectItemIssues(items: InventoryDraftItem[]): InventoryItemIssue[] {
-  const issues: InventoryItemIssue[] = []
-  const nameCounts = new Map<string, number>()
-  for (const item of items) {
-    const producto = item.producto.trim()
-    if (!producto) continue
-    if (producto.length > MAX_PRODUCT_NAME_LENGTH) {
-      issues.push({ key: item.key, message: 'El nombre es demasiado largo.' })
-    }
-    const lower = producto.toLowerCase()
-    nameCounts.set(lower, (nameCounts.get(lower) ?? 0) + 1)
-  }
-  for (const item of items) {
-    const producto = item.producto.trim()
-    if (!producto) continue
-    const lower = producto.toLowerCase()
-    if ((nameCounts.get(lower) ?? 0) > 1) {
-      issues.push({ key: item.key, message: 'Producto duplicado.' })
-    }
-  }
-  return issues
-}
-
-export function evaluateInventoryDraft(
-  tableName: string,
-  items: InventoryDraftItem[]
-): InventoryDraftIssues {
-  const nameError = tableNameIssue(tableName)
-  const itemIssues = collectItemIssues(items)
-  const hasContent = items.some((i) => i.producto.trim() !== '')
-  const canSubmit =
-    !nameError &&
-    itemIssues.length === 0 &&
-    hasContent &&
-    items.length > 0 &&
-    items.length <= MAX_INVENTORY_ITEMS
-  return { nameError, itemIssues, canSubmit }
-}
-
-interface InventoryState {
-  tableName: string
-  items: InventoryDraftItem[]
-  submitting: boolean
-  nextKey: number
-  setTableName: (name: string) => void
-  addItem: () => void
-  removeItem: (key: number) => void
-  updateItem: (key: number, patch: { producto?: string }) => void
-  createInventory: (dbName: string) => Promise<string>
-  reset: () => void
-}
-
-export const useInventoryStore = create<InventoryState>((set, get) => ({
-  tableName: '',
-  items: [createEmptyItem(1)],
-  submitting: false,
-  nextKey: 2,
-  setTableName: (name) => set({ tableName: name }),
-  addItem: () => {
-    const { items, nextKey } = get()
-    if (items.length >= MAX_INVENTORY_ITEMS) {
-      throw new Error('Limite de productos alcanzado (' + MAX_INVENTORY_ITEMS + ').')
-    }
-    set({ items: [...items, createEmptyItem(nextKey)], nextKey: nextKey + 1 })
-  },
-  removeItem: (key) => {
-    const { items, nextKey } = get()
-    if (items.length <= 1) {
-      set({ items: [createEmptyItem(nextKey)], nextKey: nextKey + 1 })
-      return
-    }
-    set({ items: items.filter((i) => i.key !== key) })
-  },
-  updateItem: (key, patch) =>
-    set((state) => ({
-      items: state.items.map((i) => (i.key === key ? { ...i, ...patch } : i))
-    })),
-  createInventory: async (dbName) => {
-    const { tableName, items, submitting } = get()
-    if (submitting) {
-      throw new Error('La creacion ya esta en curso.')
-    }
-    const evaluation = evaluateInventoryDraft(tableName, items)
-    if (evaluation.nameError) {
-      throw new Error(evaluation.nameError)
-    }
-    if (evaluation.itemIssues.length > 0) {
-      throw new Error('Revisa los productos marcados antes de crear la tabla.')
-    }
-    const createdName = tableName.trim()
-    const payload: InventoryItemInput[] = items
-      .filter((i) => i.producto.trim())
-      .map((i) => ({ producto: i.producto.trim(), unidades: MIN_UNITS }))
-    if (payload.length === 0) {
-      throw new Error('Agrega al menos un producto.')
-    }
-    set({ submitting: true })
-    try {
-      await api.inventory.create(dbName, createdName, payload)
-      const { nextKey } = get()
-      set({
-        tableName: '',
-        items: [createEmptyItem(nextKey)],
-        nextKey: nextKey + 1
-      })
-      return createdName
-    } finally {
-      set({ submitting: false })
-    }
-  },
-  reset: () =>
-    set((state) => ({
-      tableName: '',
-      items: [createEmptyItem(state.nextKey)],
-      submitting: false,
-      nextKey: state.nextKey + 1
-    }))
-}))
-</file>
-
 <file path="electron/ipc/handlers/db.handlers.ts">
 import { ipcMain } from 'electron'
 import fs from 'fs'
@@ -1505,6 +1354,157 @@ export const useDbStore = create<DbState>((set, get) => ({
 }))
 </file>
 
+<file path="src/stores/inventoryStore.tsx">
+import { create } from 'zustand'
+import { api } from '@/services/api'
+import { tableNameIssue } from '@/utils/validation'
+import {
+  MAX_INVENTORY_ITEMS,
+  MAX_PRODUCT_NAME_LENGTH,
+  MIN_UNITS
+} from '@/types/inventory'
+import type { InventoryItemInput } from '@/types/inventory'
+
+export interface InventoryDraftItem {
+  key: number
+  producto: string
+}
+
+export interface InventoryItemIssue {
+  key: number
+  message: string
+}
+
+export interface InventoryDraftIssues {
+  nameError: string | null
+  itemIssues: InventoryItemIssue[]
+  canSubmit: boolean
+}
+
+function createEmptyItem(key: number): InventoryDraftItem {
+  return { key, producto: '' }
+}
+
+function collectItemIssues(items: InventoryDraftItem[]): InventoryItemIssue[] {
+  const issues: InventoryItemIssue[] = []
+  const nameCounts = new Map<string, number>()
+  for (const item of items) {
+    const producto = item.producto.trim()
+    if (!producto) continue
+    if (producto.length > MAX_PRODUCT_NAME_LENGTH) {
+      issues.push({ key: item.key, message: 'El nombre es demasiado largo.' })
+    }
+    const lower = producto.toLowerCase()
+    nameCounts.set(lower, (nameCounts.get(lower) ?? 0) + 1)
+  }
+  for (const item of items) {
+    const producto = item.producto.trim()
+    if (!producto) continue
+    const lower = producto.toLowerCase()
+    if ((nameCounts.get(lower) ?? 0) > 1) {
+      issues.push({ key: item.key, message: 'Producto duplicado.' })
+    }
+  }
+  return issues
+}
+
+export function evaluateInventoryDraft(
+  tableName: string,
+  items: InventoryDraftItem[]
+): InventoryDraftIssues {
+  const nameError = tableNameIssue(tableName)
+  const itemIssues = collectItemIssues(items)
+  const hasContent = items.some((i) => i.producto.trim() !== '')
+  const canSubmit =
+    !nameError &&
+    itemIssues.length === 0 &&
+    hasContent &&
+    items.length > 0 &&
+    items.length <= MAX_INVENTORY_ITEMS
+  return { nameError, itemIssues, canSubmit }
+}
+
+interface InventoryState {
+  tableName: string
+  items: InventoryDraftItem[]
+  submitting: boolean
+  nextKey: number
+  setTableName: (name: string) => void
+  addItem: () => void
+  removeItem: (key: number) => void
+  updateItem: (key: number, patch: { producto?: string }) => void
+  createInventory: (dbName: string) => Promise<string>
+  reset: () => void
+}
+
+export const useInventoryStore = create<InventoryState>((set, get) => ({
+  tableName: '',
+  items: [createEmptyItem(1)],
+  submitting: false,
+  nextKey: 2,
+  setTableName: (name) => set({ tableName: name }),
+  addItem: () => {
+    const { items, nextKey } = get()
+    if (items.length >= MAX_INVENTORY_ITEMS) {
+      throw new Error('Limite de productos alcanzado (' + MAX_INVENTORY_ITEMS + ').')
+    }
+    set({ items: [...items, createEmptyItem(nextKey)], nextKey: nextKey + 1 })
+  },
+  removeItem: (key) => {
+    const { items, nextKey } = get()
+    if (items.length <= 1) {
+      set({ items: [createEmptyItem(nextKey)], nextKey: nextKey + 1 })
+      return
+    }
+    set({ items: items.filter((i) => i.key !== key) })
+  },
+  updateItem: (key, patch) =>
+    set((state) => ({
+      items: state.items.map((i) => (i.key === key ? { ...i, ...patch } : i))
+    })),
+  createInventory: async (dbName) => {
+    const { tableName, items, submitting } = get()
+    if (submitting) {
+      throw new Error('La creacion ya esta en curso.')
+    }
+    const evaluation = evaluateInventoryDraft(tableName, items)
+    if (evaluation.nameError) {
+      throw new Error(evaluation.nameError)
+    }
+    if (evaluation.itemIssues.length > 0) {
+      throw new Error('Revisa los productos marcados antes de crear la tabla.')
+    }
+    const createdName = tableName.trim()
+    const payload: InventoryItemInput[] = items
+      .filter((i) => i.producto.trim())
+      .map((i) => ({ producto: i.producto.trim(), unidades: MIN_UNITS }))
+    if (payload.length === 0) {
+      throw new Error('Agrega al menos un producto.')
+    }
+    set({ submitting: true })
+    try {
+      await api.inventory.create(dbName, createdName, payload)
+      const { nextKey } = get()
+      set({
+        tableName: '',
+        items: [createEmptyItem(nextKey)],
+        nextKey: nextKey + 1
+      })
+      return createdName
+    } finally {
+      set({ submitting: false })
+    }
+  },
+  reset: () =>
+    set((state) => ({
+      tableName: '',
+      items: [createEmptyItem(state.nextKey)],
+      submitting: false,
+      nextKey: state.nextKey + 1
+    }))
+}))
+</file>
+
 <file path="src/stores/tableStore.ts">
 import { create } from 'zustand'
 import { api } from '@/services/api'
@@ -2306,133 +2306,6 @@ export function registerTableHandlers(): void {
       await closeDb(db)
     }
   })
-}
-</file>
-
-<file path="electron/ipc/sqlite/validation.ts">
-import {
-  FORBIDDEN_DB_NAME_RE,
-  RESERVED_DB_NAME_RE
-} from '../schema/types'
-
-const PATH_SEP_RE = /[/\\]/
-const ONLY_DOTS_RE = /^.+$/
-const MAX_NAME_BYTES = 200
-
-const TABLE_NAME_CONTROL_RE = /[\u0000-\u001f\u007f]/
-const MAX_TABLE_NAME_BYTES = 120
-
-export function assertValidDbName(name: string): string {
-  if (typeof name !== 'string') {
-    throw new Error('El nombre de la base de datos debe ser texto.')
-  }
-  const trimmed = name.trim().normalize('NFC')
-  if (!trimmed) {
-    throw new Error('El nombre de la base de datos no puede estar vacio.')
-  }
-  if (Buffer.byteLength(trimmed, 'utf8') > MAX_NAME_BYTES) {
-    throw new Error(
-      'El nombre de la base de datos es demasiado largo. Use ' +
-        MAX_NAME_BYTES +
-        ' bytes o menos.'
-    )
-  }
-  if (FORBIDDEN_DB_NAME_RE.test(trimmed)) {
-    throw new Error(
-      'El nombre contiene caracteres no permitidos por el sistema de archivos.'
-    )
-  }
-  if (PATH_SEP_RE.test(trimmed)) {
-    throw new Error(
-      'El nombre no puede contener separadores de ruta.'
-    )
-  }
-  if (ONLY_DOTS_RE.test(trimmed)) {
-    throw new Error('El nombre de la base de datos no es valido.')
-  }
-  if (trimmed.endsWith('.') || trimmed.endsWith(' ')) {
-    throw new Error(
-      'El nombre no puede terminar con punto ni espacio.'
-    )
-  }
-  const firstDot = trimmed.indexOf('.')
-  const stem = firstDot === -1 ? trimmed : trimmed.slice(0, firstDot)
-  if (RESERVED_DB_NAME_RE.test(stem)) {
-    throw new Error('El nombre esta reservado por el sistema operativo.')
-  }
-  return trimmed
-}
-
-export function assertValidTableName(name: string): string {
-  if (typeof name !== 'string') {
-    throw new Error('El nombre de la tabla debe ser texto.')
-  }
-  const trimmed = name.trim().normalize('NFC')
-  if (!trimmed) {
-    throw new Error('El nombre de la tabla no puede estar vacio.')
-  }
-  if (Buffer.byteLength(trimmed, 'utf8') > MAX_TABLE_NAME_BYTES) {
-    throw new Error(
-      'El nombre de la tabla es demasiado largo. Use ' +
-        MAX_TABLE_NAME_BYTES +
-        ' bytes o menos.'
-    )
-  }
-  if (TABLE_NAME_CONTROL_RE.test(trimmed)) {
-    throw new Error(
-      'El nombre de la tabla contiene caracteres de control no permitidos.'
-    )
-  }
-  return trimmed
-}
-
-export function dbFileName(name: string): string {
-  const safe = assertValidDbName(name)
-  const lower = safe.toLowerCase()
-  if (lower.endsWith('.sqlite') || lower.endsWith('.db')) {
-    return safe
-  }
-  return safe + '.sqlite'
-}
-
-export function validateValue(
-  value: unknown,
-  declaredType: string
-): { ok: boolean; error?: string; stored?: unknown } {
-  if (declaredType === 'LIBRE') {
-    return { ok: true, stored: value }
-  }
-  if (value === null || value === undefined || value === '') {
-    return { ok: true, stored: null }
-  }
-  if (declaredType === 'INTEGER') {
-    const str = String(value).trim()
-    if (!/^-?\d+$/.test(str)) {
-      return { ok: false, error: 'Se esperaba un numero entero.' }
-    }
-    return { ok: true, stored: parseInt(str, 10) }
-  }
-  if (declaredType === 'REAL') {
-    const str = String(value).trim()
-    if (!/^-?\d+(.\d+)?$/.test(str)) {
-      return { ok: false, error: 'Se esperaba un numero flotante.' }
-    }
-    return { ok: true, stored: parseFloat(str) }
-  }
-  if (declaredType === 'TEXT') {
-    return { ok: true, stored: String(value) }
-  }
-  if (declaredType === 'BOOLEAN') {
-    const v = String(value).trim().toLowerCase()
-    if (v === 'true' || v === '1' || v === 'verdadero') {
-      return { ok: true, stored: 1 }
-    }
-    if (v === 'false' || v === '0' || v === 'falso') {
-      return { ok: true, stored: 0 }
-    }
-    return { ok: false, error: 'Se esperaba true o false.' }
-  }
-  return { ok: false, error: 'Tipo no reconocido.' }
 }
 </file>
 
@@ -6306,6 +6179,151 @@ export function parseByType(val: string, type: ColumnType): string | number | nu
 }
 </file>
 
+<file path="electron/ipc/sqlite/validation.ts">
+import {
+  FORBIDDEN_DB_NAME_RE,
+  RESERVED_DB_NAME_RE
+} from '../schema/types'
+
+const PATH_SEP_RE = /[/\\]/
+const ONLY_DOTS_RE = /^\.+$/
+const MAX_NAME_BYTES = 200
+const TABLE_NAME_CONTROL_RE = /[\u0000-\u001f\u007f]/
+const MAX_TABLE_NAME_BYTES = 120
+
+export function assertValidDbName(name: string): string {
+  if (typeof name !== 'string') {
+    throw new Error('El nombre de la base de datos debe ser texto.')
+  }
+
+  const trimmed = name.trim().normalize('NFC')
+
+  if (!trimmed) {
+    throw new Error('El nombre de la base de datos no puede estar vacio.')
+  }
+
+  if (Buffer.byteLength(trimmed, 'utf8') > MAX_NAME_BYTES) {
+    throw new Error(
+      'El nombre de la base de datos es demasiado largo. Use ' +
+        MAX_NAME_BYTES +
+        ' bytes o menos.'
+    )
+  }
+
+  if (FORBIDDEN_DB_NAME_RE.test(trimmed)) {
+    throw new Error(
+      'El nombre contiene caracteres no permitidos por el sistema de archivos.'
+    )
+  }
+
+  if (PATH_SEP_RE.test(trimmed)) {
+    throw new Error('El nombre no puede contener separadores de ruta.')
+  }
+
+  if (ONLY_DOTS_RE.test(trimmed)) {
+    throw new Error('El nombre de la base de datos no es valido.')
+  }
+
+  if (trimmed.endsWith('.') || trimmed.endsWith(' ')) {
+    throw new Error('El nombre no puede terminar con punto ni espacio.')
+  }
+
+  const firstDot = trimmed.indexOf('.')
+  const stem = firstDot === -1 ? trimmed : trimmed.slice(0, firstDot)
+
+  if (RESERVED_DB_NAME_RE.test(stem)) {
+    throw new Error('El nombre esta reservado por el sistema operativo.')
+  }
+
+  return trimmed
+}
+
+export function assertValidTableName(name: string): string {
+  if (typeof name !== 'string') {
+    throw new Error('El nombre de la tabla debe ser texto.')
+  }
+
+  const trimmed = name.trim().normalize('NFC')
+
+  if (!trimmed) {
+    throw new Error('El nombre de la tabla no puede estar vacio.')
+  }
+
+  if (Buffer.byteLength(trimmed, 'utf8') > MAX_TABLE_NAME_BYTES) {
+    throw new Error(
+      'El nombre de la tabla es demasiado largo. Use ' +
+        MAX_TABLE_NAME_BYTES +
+        ' bytes o menos.'
+    )
+  }
+
+  if (TABLE_NAME_CONTROL_RE.test(trimmed)) {
+    throw new Error(
+      'El nombre de la tabla contiene caracteres de control no permitidos.'
+    )
+  }
+
+  return trimmed
+}
+
+export function dbFileName(name: string): string {
+  const safe = assertValidDbName(name)
+  const lower = safe.toLowerCase()
+
+  if (lower.endsWith('.sqlite') || lower.endsWith('.db')) {
+    return safe
+  }
+
+  return safe + '.sqlite'
+}
+
+export function validateValue(
+  value: unknown,
+  declaredType: string
+): { ok: boolean; error?: string; stored?: unknown } {
+  if (declaredType === 'LIBRE') {
+    return { ok: true, stored: value }
+  }
+
+  if (value === null || value === undefined || value === '') {
+    return { ok: true, stored: null }
+  }
+
+  if (declaredType === 'INTEGER') {
+    const str = String(value).trim()
+    if (!/^-?\d+$/.test(str)) {
+      return { ok: false, error: 'Se esperaba un numero entero.' }
+    }
+    return { ok: true, stored: parseInt(str, 10) }
+  }
+
+  if (declaredType === 'REAL') {
+    const str = String(value).trim()
+    if (!/^-?\d+(\.\d+)?$/.test(str)) {
+      return { ok: false, error: 'Se esperaba un numero flotante.' }
+    }
+    return { ok: true, stored: parseFloat(str) }
+  }
+
+  if (declaredType === 'TEXT') {
+    return { ok: true, stored: String(value) }
+  }
+
+  if (declaredType === 'BOOLEAN') {
+    const v = String(value).trim().toLowerCase()
+    if (v === 'true' || v === '1' || v === 'verdadero') {
+      return { ok: true, stored: 1 }
+    }
+    if (v === 'false' || v === '0' || v === 'falso') {
+      return { ok: true, stored: 0 }
+    }
+    return { ok: false, error: 'Se esperaba true o false.' }
+  }
+
+  return { ok: false, error: 'Tipo no reconocido.' }
+}
+</file>
+
 <file path="src/components/builder/StepColumns.tsx">
 import { useCallback, useEffect, useRef } from 'react'
 import styled, { keyframes } from 'styled-components'
@@ -6728,219 +6746,6 @@ export function StepName({
         )}
       </Field>
     </BuilderCard>
-  )
-}
-</file>
-
-<file path="src/components/builder/TableBuilder.tsx">
-import { useEffect, useCallback, useState } from 'react'
-import styled from 'styled-components'
-import { ArrowLeft, ArrowRight, Check, AlertTriangle, Loader2 } from 'lucide-react'
-import { useBuilderStore } from '@/stores/builderStore'
-import { useTable } from '@/hooks/useTable'
-import { Button } from '@/styles/components/Button'
-import { StepIndicatorRow, BuilderWrap, BuilderActions } from './BuilderStyles'
-import { StepName } from './StepName'
-import { StepCount } from './StepCount'
-import { StepColumns } from './StepColumns'
-import { IDENT_RE } from '@/utils/constants'
-import { tableNameIssue } from '@/utils/validation'
-
-const ActionsBar = styled(BuilderActions)`
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  margin-top: 20px;
-  padding: 16px 4px 8px;
-  background: linear-gradient(
-    to top,
-    ${({ theme }) => theme.bg} 55%,
-    ${({ theme }) => theme.bg}00 100%
-  );
-`
-
-const ActionsRight = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-`
-
-const IssueMsg = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: ${({ theme }) => theme.textDim};
-  svg {
-    width: 14px;
-    height: 14px;
-    color: ${({ theme }) => theme.warn};
-    flex-shrink: 0;
-  }
-`
-
-const Spinner = styled(Loader2)`
-  animation: builderSpin 0.8s linear infinite;
-  @keyframes builderSpin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-`
-
-function stepToNum(step: 'name' | 'count' | 'cols'): number {
-  if (step === 'name') return 1
-  if (step === 'count') return 2
-  return 3
-}
-
-function numToStep(n: number): 'name' | 'count' | 'cols' {
-  if (n <= 1) return 'name'
-  if (n === 2) return 'count'
-  return 'cols'
-}
-
-export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () => void }) {
-  const {
-    step,
-    tableName,
-    colCount,
-    columns,
-    setStep,
-    setTableName,
-    setColCount,
-    setColumnName,
-    setColumnType,
-    openDropdownIndex,
-    setOpenDropdown
-  } = useBuilderStore()
-  const [submitting, setSubmitting] = useState(false)
-  const { createTable, setCurrentTable } = useTable()
-
-  useEffect(() => {
-    useBuilderStore.getState().reset()
-  }, [])
-
-  useEffect(() => {
-    if (columns.length !== colCount) {
-      useBuilderStore.getState().initColumns(colCount)
-    }
-  }, [colCount, columns.length])
-
-  const trimmedName = tableName.trim()
-  const validName = trimmedName.length > 0 && !tableNameIssue(tableName)
-
-  const trimmedColNames = columns.map((c) => c.name.trim())
-  const namedColumns = trimmedColNames.filter((n) => n.length > 0)
-  const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
-  const hasDuplicates = namedColumns.length !== uniqueNames.size
-  const validColumns =
-    columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
-
-  let colsIssue: string | null = null
-  if (columns.length === 0) {
-    colsIssue = 'Define al menos una columna.'
-  } else if (trimmedColNames.some((n) => n.length === 0)) {
-    colsIssue = 'Hay columnas sin nombre.'
-  } else if (trimmedColNames.some((n) => !IDENT_RE.test(n))) {
-    colsIssue = 'Hay nombres de columna invalidos.'
-  } else if (hasDuplicates) {
-    colsIssue = 'Hay nombres de columna duplicados.'
-  }
-
-  const stepNum = stepToNum(step)
-
-  const handleNext = useCallback(() => {
-    if (step === 'name' && validName) setStep('count')
-    else if (step === 'count') setStep('cols')
-  }, [step, validName, setStep])
-
-  const handleBack = useCallback(() => {
-    if (stepNum > 1) setStep(numToStep(stepNum - 1))
-  }, [stepNum, setStep])
-
-  const handleFinish = useCallback(async () => {
-    if (!validName || !validColumns || submitting) return
-    setSubmitting(true)
-    const cols = columns.map((c) => ({
-      name: c.name.trim(),
-      type: c.type
-    }))
-    try {
-      await createTable(dbName, trimmedName, cols)
-      setCurrentTable(trimmedName)
-      onDone()
-    } catch {
-      setSubmitting(false)
-    }
-  }, [
-    validName,
-    validColumns,
-    submitting,
-    columns,
-    dbName,
-    trimmedName,
-    createTable,
-    setCurrentTable,
-    onDone
-  ])
-
-  return (
-    <BuilderWrap>
-      <StepIndicatorRow step={stepNum} />
-      {step === 'name' && (
-        <StepName value={tableName} onChange={setTableName} onNext={handleNext} />
-      )}
-      {step === 'count' && (
-        <StepCount value={colCount} onChange={setColCount} onNext={handleNext} />
-      )}
-      {step === 'cols' && (
-        <StepColumns
-          columns={columns}
-          openDropdownIndex={openDropdownIndex}
-          onNameChange={(i, name) => setColumnName(i, name)}
-          onTypeChange={(i, type) => setColumnType(i, type)}
-          onToggleDropdown={setOpenDropdown}
-          onFinish={handleFinish}
-        />
-      )}
-      <ActionsBar>
-        <Button $variant="ghost" onClick={handleBack} disabled={step === 'name' || submitting}>
-          <ArrowLeft size={14} />
-          Atras
-        </Button>
-        <ActionsRight>
-          {step === 'cols' && colsIssue && (
-            <IssueMsg>
-              <AlertTriangle />
-              {colsIssue}
-            </IssueMsg>
-          )}
-          {step !== 'cols' ? (
-            <Button
-              $variant="primary"
-              onClick={handleNext}
-              disabled={(step === 'name' && !validName) || submitting}
-            >
-              Siguiente
-              <ArrowRight size={14} />
-            </Button>
-          ) : (
-            <Button
-              $variant="primary"
-              onClick={handleFinish}
-              disabled={!validColumns || submitting}
-            >
-              {submitting ? <Spinner size={15} /> : <Check size={15} />}
-              {submitting ? 'Creando...' : 'Crear tabla'}
-            </Button>
-          )}
-        </ActionsRight>
-      </ActionsBar>
-    </BuilderWrap>
   )
 }
 </file>
@@ -8380,47 +8185,6 @@ export default function App() {
 }
 </file>
 
-<file path=".gitignore">
-# Dependencias
-node_modules/
-
-# Build output de electron-vite
-out/
-dist/
-
-# Bases de datos SQLite locales
-databases/
-*.db
-*.sqlite
-*.sqlite3
-
-# Archivos generados por herramientas
-coverage/
-
-# Source maps
-*.map
-
-# TypeScript incremental build info
-*.tsbuildinfo
-
-# Logs
-*.log
-
-# Variables de entorno
-.env
-.env.*
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-</file>
-
 <file path="package.json">
 {
   "name": "gestor-db",
@@ -8712,6 +8476,219 @@ export function StepCount({
 }
 </file>
 
+<file path="src/components/builder/TableBuilder.tsx">
+import { useEffect, useCallback, useState } from 'react'
+import styled from 'styled-components'
+import { ArrowLeft, ArrowRight, Check, AlertTriangle, Loader2 } from 'lucide-react'
+import { useBuilderStore } from '@/stores/builderStore'
+import { useTable } from '@/hooks/useTable'
+import { Button } from '@/styles/components/Button'
+import { StepIndicatorRow, BuilderWrap, BuilderActions } from './BuilderStyles'
+import { StepName } from './StepName'
+import { StepCount } from './StepCount'
+import { StepColumns } from './StepColumns'
+import { IDENT_RE } from '@/utils/constants'
+import { tableNameIssue } from '@/utils/validation'
+
+const ActionsBar = styled(BuilderActions)`
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-top: 20px;
+  padding: 16px 4px 8px;
+  background: linear-gradient(
+    to top,
+    ${({ theme }) => theme.bg} 55%,
+    ${({ theme }) => theme.bg}00 100%
+  );
+`
+
+const ActionsRight = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`
+
+const IssueMsg = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: ${({ theme }) => theme.textDim};
+  svg {
+    width: 14px;
+    height: 14px;
+    color: ${({ theme }) => theme.warn};
+    flex-shrink: 0;
+  }
+`
+
+const Spinner = styled(Loader2)`
+  animation: builderSpin 0.8s linear infinite;
+  @keyframes builderSpin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+`
+
+function stepToNum(step: 'name' | 'count' | 'cols'): number {
+  if (step === 'name') return 1
+  if (step === 'count') return 2
+  return 3
+}
+
+function numToStep(n: number): 'name' | 'count' | 'cols' {
+  if (n <= 1) return 'name'
+  if (n === 2) return 'count'
+  return 'cols'
+}
+
+export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () => void }) {
+  const {
+    step,
+    tableName,
+    colCount,
+    columns,
+    setStep,
+    setTableName,
+    setColCount,
+    setColumnName,
+    setColumnType,
+    openDropdownIndex,
+    setOpenDropdown
+  } = useBuilderStore()
+  const [submitting, setSubmitting] = useState(false)
+  const { createTable, setCurrentTable } = useTable()
+
+  useEffect(() => {
+    useBuilderStore.getState().reset()
+  }, [])
+
+  useEffect(() => {
+    if (columns.length !== colCount) {
+      useBuilderStore.getState().initColumns(colCount)
+    }
+  }, [colCount, columns.length])
+
+  const trimmedName = tableName.trim()
+  const validName = trimmedName.length > 0 && !tableNameIssue(tableName)
+
+  const trimmedColNames = columns.map((c) => c.name.trim())
+  const namedColumns = trimmedColNames.filter((n) => n.length > 0)
+  const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
+  const hasDuplicates = namedColumns.length !== uniqueNames.size
+  const validColumns =
+    columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
+
+  let colsIssue: string | null = null
+  if (columns.length === 0) {
+    colsIssue = 'Define al menos una columna.'
+  } else if (trimmedColNames.some((n) => n.length === 0)) {
+    colsIssue = 'Hay columnas sin nombre.'
+  } else if (trimmedColNames.some((n) => !IDENT_RE.test(n))) {
+    colsIssue = 'Hay nombres de columna invalidos.'
+  } else if (hasDuplicates) {
+    colsIssue = 'Hay nombres de columna duplicados.'
+  }
+
+  const stepNum = stepToNum(step)
+
+  const handleNext = useCallback(() => {
+    if (step === 'name' && validName) setStep('count')
+    else if (step === 'count') setStep('cols')
+  }, [step, validName, setStep])
+
+  const handleBack = useCallback(() => {
+    if (stepNum > 1) setStep(numToStep(stepNum - 1))
+  }, [stepNum, setStep])
+
+  const handleFinish = useCallback(async () => {
+    if (!validName || !validColumns || submitting) return
+    setSubmitting(true)
+    const cols = columns.map((c) => ({
+      name: c.name.trim(),
+      type: c.type
+    }))
+    try {
+      await createTable(dbName, trimmedName, cols)
+      setCurrentTable(trimmedName)
+      onDone()
+    } catch {
+      setSubmitting(false)
+    }
+  }, [
+    validName,
+    validColumns,
+    submitting,
+    columns,
+    dbName,
+    trimmedName,
+    createTable,
+    setCurrentTable,
+    onDone
+  ])
+
+  return (
+    <BuilderWrap>
+      <StepIndicatorRow step={stepNum} />
+      {step === 'name' && (
+        <StepName value={tableName} onChange={setTableName} onNext={handleNext} />
+      )}
+      {step === 'count' && (
+        <StepCount value={colCount} onChange={setColCount} onNext={handleNext} />
+      )}
+      {step === 'cols' && (
+        <StepColumns
+          columns={columns}
+          openDropdownIndex={openDropdownIndex}
+          onNameChange={(i, name) => setColumnName(i, name)}
+          onTypeChange={(i, type) => setColumnType(i, type)}
+          onToggleDropdown={setOpenDropdown}
+          onFinish={handleFinish}
+        />
+      )}
+      <ActionsBar>
+        <Button $variant="ghost" onClick={handleBack} disabled={step === 'name' || submitting}>
+          <ArrowLeft size={14} />
+          Atras
+        </Button>
+        <ActionsRight>
+          {step === 'cols' && colsIssue && (
+            <IssueMsg>
+              <AlertTriangle />
+              {colsIssue}
+            </IssueMsg>
+          )}
+          {step !== 'cols' ? (
+            <Button
+              $variant="primary"
+              onClick={handleNext}
+              disabled={(step === 'name' && !validName) || submitting}
+            >
+              Siguiente
+              <ArrowRight size={14} />
+            </Button>
+          ) : (
+            <Button
+              $variant="primary"
+              onClick={handleFinish}
+              disabled={!validColumns || submitting}
+            >
+              {submitting ? <Spinner size={15} /> : <Check size={15} />}
+              {submitting ? 'Creando...' : 'Crear tabla'}
+            </Button>
+          )}
+        </ActionsRight>
+      </ActionsBar>
+    </BuilderWrap>
+  )
+}
+</file>
+
 <file path="src/components/database/DatabaseView.tsx">
 import { useCallback, useEffect } from 'react'
 import styled from 'styled-components'
@@ -8845,6 +8822,49 @@ export function DatabaseView() {
     </Layout>
   )
 }
+</file>
+
+<file path=".gitignore">
+promts/
+
+# Dependencias
+node_modules/
+
+# Build output de electron-vite
+out/
+dist/
+
+# Bases de datos SQLite locales
+databases/
+*.db
+*.sqlite
+*.sqlite3
+
+# Archivos generados por herramientas
+coverage/
+
+# Source maps
+*.map
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Variables de entorno
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
 </file>
 
 </files>
