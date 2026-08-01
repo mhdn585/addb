@@ -6,6 +6,8 @@ import {
 const PATH_SEP_RE = /[/\\]/
 const ONLY_DOTS_RE = /^\.+$/
 const MAX_NAME_BYTES = 200
+const TABLE_NAME_CONTROL_RE = /[\u0000-\u001f\u007f]/
+const MAX_TABLE_NAME_BYTES = 120
 
 export function assertValidDbName(name: string): string {
   if (typeof name !== 'string') {
@@ -33,9 +35,7 @@ export function assertValidDbName(name: string): string {
   }
 
   if (PATH_SEP_RE.test(trimmed)) {
-    throw new Error(
-      'El nombre no puede contener separadores de ruta.'
-    )
+    throw new Error('El nombre no puede contener separadores de ruta.')
   }
 
   if (ONLY_DOTS_RE.test(trimmed)) {
@@ -43,9 +43,7 @@ export function assertValidDbName(name: string): string {
   }
 
   if (trimmed.endsWith('.') || trimmed.endsWith(' ')) {
-    throw new Error(
-      'El nombre no puede terminar con punto ni espacio.'
-    )
+    throw new Error('El nombre no puede terminar con punto ni espacio.')
   }
 
   const firstDot = trimmed.indexOf('.')
@@ -53,6 +51,34 @@ export function assertValidDbName(name: string): string {
 
   if (RESERVED_DB_NAME_RE.test(stem)) {
     throw new Error('El nombre esta reservado por el sistema operativo.')
+  }
+
+  return trimmed
+}
+
+export function assertValidTableName(name: string): string {
+  if (typeof name !== 'string') {
+    throw new Error('El nombre de la tabla debe ser texto.')
+  }
+
+  const trimmed = name.trim().normalize('NFC')
+
+  if (!trimmed) {
+    throw new Error('El nombre de la tabla no puede estar vacio.')
+  }
+
+  if (Buffer.byteLength(trimmed, 'utf8') > MAX_TABLE_NAME_BYTES) {
+    throw new Error(
+      'El nombre de la tabla es demasiado largo. Use ' +
+        MAX_TABLE_NAME_BYTES +
+        ' bytes o menos.'
+    )
+  }
+
+  if (TABLE_NAME_CONTROL_RE.test(trimmed)) {
+    throw new Error(
+      'El nombre de la tabla contiene caracteres de control no permitidos.'
+    )
   }
 
   return trimmed

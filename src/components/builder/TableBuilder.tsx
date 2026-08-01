@@ -9,6 +9,7 @@ import { StepName } from './StepName'
 import { StepCount } from './StepCount'
 import { StepColumns } from './StepColumns'
 import { IDENT_RE } from '@/utils/constants'
+import { tableNameIssue } from '@/utils/validation'
 
 const ActionsBar = styled(BuilderActions)`
   position: sticky;
@@ -95,13 +96,12 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
   }, [colCount, columns.length])
 
   const trimmedName = tableName.trim()
-  const validName = trimmedName.length > 0 && IDENT_RE.test(trimmedName)
+  const validName = trimmedName.length > 0 && !tableNameIssue(tableName)
 
   const trimmedColNames = columns.map((c) => c.name.trim())
   const namedColumns = trimmedColNames.filter((n) => n.length > 0)
   const uniqueNames = new Set(namedColumns.map((n) => n.toLowerCase()))
   const hasDuplicates = namedColumns.length !== uniqueNames.size
-
   const validColumns =
     columns.length > 0 && trimmedColNames.every((n) => IDENT_RE.test(n)) && !hasDuplicates
 
@@ -159,7 +159,9 @@ export function TableBuilder({ dbName, onDone }: { dbName: string; onDone: () =>
       {step === 'name' && (
         <StepName value={tableName} onChange={setTableName} onNext={handleNext} />
       )}
-      {step === 'count' && <StepCount value={colCount} onChange={setColCount} />}
+      {step === 'count' && (
+        <StepCount value={colCount} onChange={setColCount} onNext={handleNext} />
+      )}
       {step === 'cols' && (
         <StepColumns
           columns={columns}

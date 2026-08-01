@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import styled from 'styled-components'
 import { useUiStore } from '@/stores/uiStore'
 import { useDbStore } from '@/stores/dbStore'
@@ -60,48 +60,48 @@ export function DatabaseView() {
   const currentDb = useDbStore((s) => s.currentDb)
   const currentPane = useUiStore((s) => s.currentPane)
   const setPane = useUiStore((s) => s.setPane)
+  const builderKind = useUiStore((s) => s.builderKind)
+  const openTypeSelect = useUiStore((s) => s.openTypeSelect)
+  const setBuilderKind = useUiStore((s) => s.setBuilderKind)
+  const setCurrentTable = useTableStore((s) => s.setCurrentTable)
   const { fetchTables } = useTable()
   const { onMouseDown } = useResize()
-  const [createKind, setCreateKind] = useState<TableKind | null>(null)
 
   useEffect(() => {
     if (!currentDb) return
-    setCreateKind(null)
     fetchTables(currentDb).then(() => {
       const tables = useTableStore.getState().tables
       setPane(tables.length > 0 ? 'overview' : 'empty')
     })
-  }, [currentDb, fetchTables])
-
-  const openTypeSelect = useCallback(() => {
-    setCreateKind(null)
-    setPane('type-select')
-  }, [setPane])
+  }, [currentDb, fetchTables, setPane])
 
   const handleTypeSelect = useCallback(
     (kind: TableKind) => {
       if (kind === 'registro') {
-        setCreateKind(null)
         setPane('builder')
       } else {
-        setCreateKind('inventario')
+        setBuilderKind('inventario')
       }
     },
-    [setPane]
+    [setPane, setBuilderKind]
   )
 
-  const handleInventoryBack = useCallback(() => {
-    setCreateKind(null)
-  }, [])
-
-  const handleInventoryDone = useCallback(() => {
-    setCreateKind(null)
-    setPane('overview')
-  }, [setPane])
+  const handleInventoryDone = useCallback(
+    (createdTable: string) => {
+      setBuilderKind(null)
+      if (createdTable) {
+        setCurrentTable(createdTable)
+        setPane('table')
+      } else {
+        setPane('overview')
+      }
+    },
+    [setBuilderKind, setCurrentTable, setPane]
+  )
 
   if (!currentDb) return null
 
-  const showInventory = currentPane === 'type-select' && createKind === 'inventario'
+  const showInventory = currentPane === 'type-select' && builderKind === 'inventario'
 
   return (
     <Layout>
@@ -122,7 +122,7 @@ export function DatabaseView() {
         {showInventory && (
           <InventoryBuilder
             dbName={currentDb}
-            onBack={handleInventoryBack}
+            onBack={openTypeSelect}
             onDone={handleInventoryDone}
           />
         )}

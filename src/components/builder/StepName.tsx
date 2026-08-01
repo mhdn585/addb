@@ -3,7 +3,7 @@ import { Check } from 'lucide-react'
 import { Input, Field, FieldLabel, FieldHint, FieldError } from '@/styles/components/Input'
 import { Badge } from '@/styles/components/Misc'
 import { BuilderCard, BuilderTitle, BuilderDesc, Kbd } from './BuilderStyles'
-import { IDENT_RE } from '@/utils/constants'
+import { tableNameIssue } from '@/utils/validation'
 
 const NameInput = styled(Input)`
   font-family: ${({ theme }) => theme.mono};
@@ -26,7 +26,6 @@ const ValidIcon = styled.span<{ $show: boolean }>`
   transform: translateY(-50%) scale(${({ $show }) => ($show ? 1 : 0.5)});
   transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
-
   svg {
     width: 16px;
     height: 16px;
@@ -34,11 +33,8 @@ const ValidIcon = styled.span<{ $show: boolean }>`
 `
 
 function nameError(name: string): string | null {
-  const t = name.trim()
-  if (!t) return null
-  if (IDENT_RE.test(t)) return null
-  if (/^[0-9]/.test(t)) return 'El nombre debe empezar con una letra o guion bajo.'
-  return 'Solo se permiten letras, numeros y guion bajo, sin espacios.'
+  if (!name.trim()) return null
+  return tableNameIssue(name)
 }
 
 export function StepName({
@@ -59,7 +55,7 @@ export function StepName({
     <BuilderCard>
       <BuilderTitle>Paso 1: Nombre de la tabla</BuilderTitle>
       <BuilderDesc>
-        Elige un nombre descriptivo para tu tabla. Usa letras, numeros o guion bajo.
+        Elige un nombre descriptivo para tu tabla. Puedes usar espacios, acentos y simbolos.
       </BuilderDesc>
       <Field>
         <FieldLabel htmlFor="table-name">
@@ -80,7 +76,7 @@ export function StepName({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && isValid) onNext()
             }}
-            placeholder="ej: clientes"
+            placeholder="ej: Ventas 2026"
             autoComplete="off"
             spellCheck={false}
             maxLength={120}
@@ -97,7 +93,8 @@ export function StepName({
           <FieldError id="table-name-error">{error}</FieldError>
         ) : (
           <FieldHint id="table-name-hint">
-            Presiona <Kbd>Enter</Kbd> para continuar
+            Puedes usar letras, numeros, espacios y simbolos. Presiona <Kbd>Enter</Kbd> para
+            continuar
           </FieldHint>
         )}
       </Field>

@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import styled from 'styled-components'
 import { Button } from '@/styles/components/Button'
 import { Input } from '@/styles/components/Input'
 import { clientValidate } from '@/utils/validation'
 import { COLUMN_TYPES } from '@/utils/constants'
+import { focusNextField } from '@/hooks/useEnterNavigation'
 import type { ColumnMeta } from '@/types/table'
 import type { RowData } from '@/types/record'
 
@@ -84,12 +85,13 @@ export function RecordForm({
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const firstRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     firstRef.current?.focus()
   }, [])
 
-  const validate = (): boolean => {
+  const validate = useCallback((): boolean => {
     const errs: FormErrors = {}
     columns.forEach((c) => {
       const v = clientValidate(String(values[c.col_name] ?? ''), c.col_type)
@@ -99,32 +101,51 @@ export function RecordForm({
     })
     setErrors(errs)
     return Object.keys(errs).length === 0
-  }
+  }, [columns, values])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!validate()) return
-    setSubmitting(true)
-    try {
-      await onSubmit(values)
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLFormElement>) => {
+      if (e.key !== 'Enter') return
+      const target = e.target as HTMLElement
+      const tag = target.tagName
+      if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return
+      if (tag === 'TEXTAREA') return
+      if (e.nativeEvent.isComposing) return
+      e.preventDefault()
+      const moved = focusNextField(target, formRef.current)
+      if (!moved) {
+        formRef.current?.requestSubmit()
+      }
+    },
+    []
+  )
 
-  const setVal = (col: string, val: string) => {
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!validate()) return
+      setSubmitting(true)
+      try {
+        await onSubmit(values)
+      } finally {
+        setSubmitting(false)
+      }
+    },
+    [validate, onSubmit, values]
+  )
+
+  const setVal = useCallback((col: string, val: string) => {
     setValues((prev) => ({ ...prev, [col]: val }))
-    if (errors[col]) {
-      setErrors((prev) => {
-        const copy = { ...prev }
-        delete copy[col]
-        return copy
-      })
-    }
-  }
+    setErrors((prev) => {
+      if (!prev[col]) return prev
+      const copy = { ...prev }
+      delete copy[col]
+      return copy
+    })
+  }, [])
 
   return (
-    <Form onSubmit={handleSubmit}>
+    <Form ref={formRef} onSubmit={handleSubmit} onKeyDown={handleKeyDown}>
       {columns.map((c, i) => (
         <FieldWrap key={c.col_name}>
           <FieldLabel htmlFor={`field-${c.col_name}`}>

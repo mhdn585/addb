@@ -25,7 +25,7 @@ export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light')
   const currentView = useUiStore((s) => s.currentView)
   const setView = useUiStore((s) => s.setView)
-  const setPane = useUiStore((s) => s.setPane)
+  const openTypeSelect = useUiStore((s) => s.openTypeSelect)
   const currentDb = useDbStore((s) => s.currentDb)
   const currentTable = useTableStore((s) => s.currentTable)
 
@@ -38,8 +38,8 @@ export default function App() {
   }, [setView])
 
   const handleNewTable = useCallback(() => {
-    setPane('builder')
-  }, [setPane])
+    openTypeSelect()
+  }, [openTypeSelect])
 
   const handleToggleTheme = useCallback(() => {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'))

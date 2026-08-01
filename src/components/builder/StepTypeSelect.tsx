@@ -53,6 +53,11 @@ const rowIn = keyframes`
   to { opacity: 1; transform: none; }
 `
 
+const SelectCenter = styled.div`
+  width: 100%;
+  margin: auto 0;
+`
+
 const SelectHeader = styled.header`
   margin-bottom: 22px;
 `
@@ -112,10 +117,7 @@ const TypeCard = styled.button<{ $selected: boolean; $delay: number }>`
   border-radius: 10px;
   cursor: pointer;
   overflow: hidden;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease,
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease,
     background 0.18s ease;
   animation: ${cardIn} 0.32s ease backwards;
   animation-delay: ${({ $delay }) => $delay}ms;
@@ -151,9 +153,7 @@ const SelectBadge = styled.span<{ $show: boolean }>`
   color: #ffffff;
   opacity: ${({ $show }) => ($show ? 1 : 0)};
   transform: scale(${({ $show }) => ($show ? 1 : 0.4)});
-  transition:
-    opacity 0.18s ease,
-    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
   svg {
     width: 13px;
     height: 13px;
@@ -271,7 +271,7 @@ const MiniRow = styled.div<{ $head?: boolean; $delay?: number }>`
     letter-spacing: 0.4px;
     font-size: 9px;
     font-weight: 600;
-  `}
+    `}
 `
 
 const MiniNum = styled.span`
@@ -348,83 +348,85 @@ export function StepTypeSelect({ onSelect }: { onSelect: (kind: TableKind) => vo
 
   return (
     <BuilderWrap>
-      <SelectHeader>
-        <Overline>Nueva tabla</Overline>
-        <SelectTitle>Que tipo de tabla quieres crear?</SelectTitle>
-        <SelectDesc>
-          Elige como se va a estructurar la informacion. Puedes cambiar de opcion con las
-          flechas del teclado o haciendo clic.
-        </SelectDesc>
-      </SelectHeader>
-      <TypeGrid role="radiogroup" aria-label="Tipo de tabla">
-        {TYPE_OPTIONS.map((opt, i) => {
-          const KindIcon = KIND_ICONS[opt.kind]
-          const isSelected = selected === opt.kind
-          return (
-            <TypeCard
-              key={opt.kind}
-              $selected={isSelected}
-              $delay={i * 70}
-              role="radio"
-              aria-checked={isSelected}
-              onMouseEnter={() => setSelected(opt.kind)}
-              onClick={() => onSelect(opt.kind)}
-            >
-              <SelectBadge $show={isSelected} aria-hidden="true">
-                <Check size={13} strokeWidth={3} />
-              </SelectBadge>
-              <CardIcon $tone={opt.tone}>
-                <KindIcon size={20} strokeWidth={1.6} />
-              </CardIcon>
-              <CardTitle>{opt.title}</CardTitle>
-              <CardDesc>{opt.desc}</CardDesc>
-              <FeatureList>
-                {opt.features.map((f) => (
-                  <FeatureItem key={f}>
-                    <Check size={12} strokeWidth={3} />
-                    {f}
-                  </FeatureItem>
-                ))}
-              </FeatureList>
-              {opt.kind === 'registro' && (
-                <ChipRow aria-hidden="true">
-                  {SAMPLE_CHIPS.map((chip, ci) => (
-                    <Chip key={chip} $delay={160 + ci * 45}>
-                      {chip}
-                    </Chip>
+      <SelectCenter>
+        <SelectHeader>
+          <Overline>Nueva tabla</Overline>
+          <SelectTitle>Que tipo de tabla quieres crear?</SelectTitle>
+          <SelectDesc>
+            Elige como se va a estructurar la informacion. Puedes cambiar de opcion con las
+            flechas del teclado o haciendo clic.
+          </SelectDesc>
+        </SelectHeader>
+        <TypeGrid role="radiogroup" aria-label="Tipo de tabla">
+          {TYPE_OPTIONS.map((opt, i) => {
+            const KindIcon = KIND_ICONS[opt.kind]
+            const isSelected = selected === opt.kind
+            return (
+              <TypeCard
+                key={opt.kind}
+                $selected={isSelected}
+                $delay={i * 70}
+                role="radio"
+                aria-checked={isSelected}
+                onMouseEnter={() => setSelected(opt.kind)}
+                onClick={() => onSelect(opt.kind)}
+              >
+                <SelectBadge $show={isSelected} aria-hidden="true">
+                  <Check size={13} strokeWidth={3} />
+                </SelectBadge>
+                <CardIcon $tone={opt.tone}>
+                  <KindIcon size={20} strokeWidth={1.6} />
+                </CardIcon>
+                <CardTitle>{opt.title}</CardTitle>
+                <CardDesc>{opt.desc}</CardDesc>
+                <FeatureList>
+                  {opt.features.map((f) => (
+                    <FeatureItem key={f}>
+                      <Check size={12} strokeWidth={3} />
+                      {f}
+                    </FeatureItem>
                   ))}
-                  <Chip $delay={160 + SAMPLE_CHIPS.length * 45}>+ n</Chip>
-                </ChipRow>
-              )}
-              {opt.kind === 'inventario' && (
-                <MiniTable aria-hidden="true">
-                  <MiniRow $head $delay={140}>
-                    <span>producto</span>
-                    <MiniNum>unidades</MiniNum>
-                  </MiniRow>
-                  {SAMPLE_INVENTORY.map((row, ri) => (
-                    <MiniRow key={row.producto} $delay={200 + ri * 60}>
-                      <span>{row.producto}</span>
-                      <MiniNum>{row.unidades}</MiniNum>
+                </FeatureList>
+                {opt.kind === 'registro' && (
+                  <ChipRow aria-hidden="true">
+                    {SAMPLE_CHIPS.map((chip, ci) => (
+                      <Chip key={chip} $delay={160 + ci * 45}>
+                        {chip}
+                      </Chip>
+                    ))}
+                    <Chip $delay={160 + SAMPLE_CHIPS.length * 45}>+ n</Chip>
+                  </ChipRow>
+                )}
+                {opt.kind === 'inventario' && (
+                  <MiniTable aria-hidden="true">
+                    <MiniRow $head $delay={140}>
+                      <span>producto</span>
+                      <MiniNum>unidades</MiniNum>
                     </MiniRow>
-                  ))}
-                </MiniTable>
-              )}
-              <CardFoot>
-                <Kbd>{i + 1}</Kbd>
-                <GoHint $selected={isSelected}>
-                  Elegir
-                  <ArrowRight size={13} />
-                </GoHint>
-              </CardFoot>
-            </TypeCard>
-          )
-        })}
-      </TypeGrid>
-      <TypeHint>
-        Usa <Kbd>1</Kbd> <Kbd>2</Kbd> o las flechas para elegir y <Kbd>Enter</Kbd> para
-        continuar
-      </TypeHint>
+                    {SAMPLE_INVENTORY.map((row, ri) => (
+                      <MiniRow key={row.producto} $delay={200 + ri * 60}>
+                        <span>{row.producto}</span>
+                        <MiniNum>{row.unidades}</MiniNum>
+                      </MiniRow>
+                    ))}
+                  </MiniTable>
+                )}
+                <CardFoot>
+                  <Kbd>{i + 1}</Kbd>
+                  <GoHint $selected={isSelected}>
+                    Elegir
+                    <ArrowRight size={13} />
+                  </GoHint>
+                </CardFoot>
+              </TypeCard>
+            )
+          })}
+        </TypeGrid>
+        <TypeHint>
+          Usa <Kbd>1</Kbd> <Kbd>2</Kbd> o las flechas para elegir y <Kbd>Enter</Kbd> para
+          continuar
+        </TypeHint>
+      </SelectCenter>
     </BuilderWrap>
   )
 }
