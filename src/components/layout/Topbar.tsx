@@ -104,7 +104,7 @@ export function Topbar({
       <Brand>
         <Database size={20} strokeWidth={1.5} />
         <BrandName>
-          gestor<BrandAccent>-db</BrandAccent>
+          Order<BrandAccent>-SQL</BrandAccent>
         </BrandName>
         <BrandTag>v2.0</BrandTag>
       </Brand>
@@ -119,8 +119,16 @@ export function Topbar({
         <IconBtn onClick={onHome} title="Volver al inicio">
           <Home size={18} strokeWidth={1.5} />
         </IconBtn>
-        <IconBtn onClick={onToggleTheme} $active={themeMode === 'dark'} title={themeMode === 'light' ? 'Modo oscuro' : 'Modo claro'}>
-          {themeMode === 'light' ? <Moon size={18} strokeWidth={1.5} /> : <Monitor size={18} strokeWidth={1.5} />}
+        <IconBtn
+          onClick={onToggleTheme}
+          $active={themeMode === 'dark'}
+          title={themeMode === 'light' ? 'Modo oscuro' : 'Modo claro'}
+        >
+          {themeMode === 'light' ? (
+            <Moon size={18} strokeWidth={1.5} />
+          ) : (
+            <Monitor size={18} strokeWidth={1.5} />
+          )}
         </IconBtn>
       </TopbarActions>
     </TopbarEl>

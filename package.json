@@ -1,5 +1,5 @@
 {
-  "name": "gestor-db",
+  "name": "Order-SQL",
   "version": "2.0.0",
   "description": "Administrador de bases de datos SQLite locales para negocios",
   "main": "./out/main/index.js",
